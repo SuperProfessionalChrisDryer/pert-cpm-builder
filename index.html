@@ -181,6 +181,7 @@ code{font-family:var(--font-mono);font-size:13px;background:var(--paper);padding
       </div>
     </div>
     <div class="pic-out" id="backup-out" hidden></div>
+    <details id="formulas" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">How the numbers are calculated (formulas)</summary><div id="formulas-body" style="max-width:110ch"></div></details>
     <p class="status" id="status" role="status"></p>
   </section>
 
@@ -252,8 +253,8 @@ code{font-family:var(--font-mono);font-size:13px;background:var(--paper);padding
       <div class="field">
         <span class="lbl" id="glab-lbl">Labels</span>
         <div class="seg" role="group" aria-labelledby="glab-lbl">
-          <button type="button" data-glabels="full" aria-pressed="false">ID + description</button>
           <button type="button" data-glabels="id" aria-pressed="false">ID only</button>
+          <button type="button" data-glabels="full" aria-pressed="false">ID + description</button>
         </div>
       </div>
       <div class="field">
@@ -299,11 +300,61 @@ code{font-family:var(--font-mono);font-size:13px;background:var(--paper);padding
       <button type="button" class="btn" id="add">Add activity</button>
     </div>
   </section>
+
+  <section class="panel" aria-label="Safe Deadline">
+    <div class="panel-head">
+      <h2>6 · Shorten the schedule: shift resources from slack</h2>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Move resources from an activity with slack to a critical activity that runs at the same time and needs the same skills. It costs nothing extra: the critical activity gets shorter, and the donor gets longer by the same amount but stays within its slack. Each shift is checked against those rules.</p>
+        <div class="table-scroll"><table class="acts"><thead><tr><th>From (has slack)</th><th>To (critical)</th><th class="o">How much</th><th>Check</th><th></th></tr></thead><tbody id="shift-body"></tbody></table></div>
+    <div class="add-row"><button type="button" class="btn" id="add-shift">Add a shift</button></div>
+    <details id="ideas" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Ideas: which activities could share resources?</summary>
+      <p class="hint">These pairs are worked out from the schedule after the shifts you've already added, so they use the slack that is left. They pass the two tests the page can check: the donor has slack, and both activities can run at the same time. Only the case can tell you whether the same people have the right skills, so read what it says about who does each activity before you use one. Pairs from the same group (the same letter) are listed first, because they are usually the same department.</p>
+      <div class="table-scroll"><table class="acts"><thead><tr><th>From (has slack)</th><th>To (critical)</th><th>Same group</th><th class="o">Up to</th><th></th></tr></thead><tbody id="ideas-body"></tbody></table></div>
+    </details>
+    <div class="banners" id="safe-banners" style="margin-top:12px"></div>
+    <div id="safe-results">
+      <div class="tiles" id="safe-summary" style="margin-top:12px"></div>
+      <hr class="sep">
+      <div class="controls">
+        <div class="field"><label for="safe-label">Name for the new schedule</label><input type="text" class="name" id="safe-label" style="width:200px" placeholder="Safe Deadline"></div>
+        <div class="field"><label for="safe-title">Network title</label><input type="text" class="name" id="safe-title" style="width:340px"></div>
+        <div class="field"><label for="safe-gtitle">Gantt title</label><input type="text" class="name" id="safe-gtitle" style="width:300px"></div>
+        <div class="field"><label for="safe-source">Source line (under both)</label><input type="text" class="name" id="safe-source" style="width:420px" placeholder="Source: …"></div>
+        <div class="field"><span class="lbl" id="csize-lbl">Callout text</span><div class="seg" role="group" aria-labelledby="csize-lbl">
+          <button type="button" data-csize="standard" aria-pressed="false">Standard</button><button type="button" data-csize="large" aria-pressed="true">Large</button><button type="button" data-csize="xlarge" aria-pressed="false">Extra large</button></div></div>
+        <div class="field"><span class="lbl" id="ccol-lbl">Callout colors</span><div class="btns" role="group" aria-labelledby="ccol-lbl">
+          <label class="chk" for="cbox">Box <input type="color" id="cbox" value="#123f91" style="width:38px;height:30px;padding:0;border:1px solid var(--rule);border-radius:4px"></label>
+          <label class="chk" for="ctext">Text <input type="color" id="ctext" value="#ffffff" style="width:38px;height:30px;padding:0;border:1px solid var(--rule);border-radius:4px"></label>
+          <select id="cpreset" aria-label="Color presets"><option value="">Presets…</option><option value="#123f91|#ffffff">Navy, white text</option><option value="#b42318|#ffffff">Red, white text</option><option value="#1d6b3a|#ffffff">Green, white text</option><option value="#3a3f47|#ffffff">Charcoal, white text</option><option value="#fff3b0|#111111">Yellow, black text</option><option value="#dbe8fb|#0b2a66">Light blue, navy text</option></select>
+          <button type="button" class="btn" id="ccol-reset">Reset</button></div></div>
+        <div class="field"><span class="lbl" id="sorient-lbl">Network Word page</span><div class="seg" role="group" aria-labelledby="sorient-lbl">
+          <button type="button" data-sorient="landscape" aria-pressed="true">Landscape</button><button type="button" data-sorient="portrait" aria-pressed="false">Portrait</button></div></div>
+      </div>
+      <h3 style="margin-top:16px">Callout text</h3>
+      <p class="hint" style="margin-top:2px">Each blue box gets the text in gray automatically. Type in a box to use your own wording instead, or clear it to go back to the automatic text.</p>
+      <div id="callout-edit"></div>
+      <hr class="sep">
+      <div class="panel-head"><h3 id="safe-net-h">Network diagram on the new schedule</h3><button type="button" class="btn primary" id="pic-safe-net">Copy as picture for Word</button></div>
+      <p class="fitinfo" id="safe-net-info"></p>
+      <div class="slide slide-scroll" id="safe-net-wrap"><div id="safe-net"></div></div>
+      <div class="pic-out" id="pic-safe-net-out" hidden></div>
+      <hr class="sep">
+      <div class="panel-head"><h3 id="safe-gantt-h">Gantt chart on the new schedule</h3><button type="button" class="btn primary" id="pic-safe-gantt">Copy as picture for Word</button></div>
+      <div class="controls" style="margin-bottom:10px"><div class="field"><span class="lbl" id="sgorient-lbl">Gantt Word page</span><div class="seg" role="group" aria-labelledby="sgorient-lbl">
+        <button type="button" data-sgorient="portrait" aria-pressed="true">Portrait</button><button type="button" data-sgorient="landscape" aria-pressed="false">Landscape</button></div></div></div>
+      <p class="hint" style="margin:0 0 10px">Bars follow the new schedule. Hatched blue is the extra time a donor takes after lending resources, pink is the time a critical activity saves, and the dotted tails are the slack that remains. The Labels, Bars and Background settings from section 4 apply here too.</p>
+      <div class="slide slide-scroll" id="safe-gantt-wrap"><div id="safe-gantt"></div></div>
+      <div class="pic-out" id="pic-safe-gantt-out" hidden></div>
+    </div>
+  </section>
 </div>
+<footer class="wrap" style="padding-top:0"><p class="sub" id="app-version"></p></footer>
 <div id="table-svg-holder" aria-hidden="true"></div>
 
 <script>
 (function(){
+const APP_VERSION = '2.6', APP_DATE = 'December 2, 2026';
 const EPS = 1e-6;
 const STORE = 'pert-cpm-builder-v4';
 const RED = '#d40000';
@@ -316,9 +367,10 @@ const SAMPLE = [
 ];
 const blankAct = id => ({ id, desc:'', preds:'', d:'', a:'', m:'', b:'', given:'', gcrit:'' });
 const defaults = () => ({ mode:'cpm', unit:'weeks', target:'', step:4, fit:false, layout:'wrap', orient:'portrait',
-  g:{ page:'portrait', labels:'full', bars:'solid', bg:'tan', nums:false, sort:false }, acts:[] });
+  g:{ page:'portrait', labels:'id', bars:'solid', bg:'tan', nums:false, sort:false }, acts:[],
+  safe:{ shifts:[], texts:{}, title:'Safe Deadline PERT/CPM Network Diagram', gtitle:'Safe Deadline Gantt Chart', source:'', orient:'landscape', gorient:'portrait', csize:'large', label:'Safe Deadline', cbox:'#123f91', ctext:'#ffffff' } });
 const sampleActs = () => SAMPLE.map(([id,desc,d,preds]) => Object.assign(blankAct(id), { desc, preds, d:String(d) }));
-const normalize = st => { const s = Object.assign(defaults(), st || {}); s.g = Object.assign(defaults().g, (st && st.g) || {}); s.acts = (s.acts || []).map(a => Object.assign(blankAct(''), a)); return s; };
+const normalize = st => { const s = Object.assign(defaults(), st || {}); s.g = Object.assign(defaults().g, (st && st.g) || {}); s.safe = Object.assign(defaults().safe, (st && st.safe) || {}); s.safe.shifts = Array.isArray(s.safe.shifts) ? s.safe.shifts : []; s.safe.texts = s.safe.texts || {}; s.acts = (s.acts || []).map(a => Object.assign(blankAct(''), a)); return s; };
 const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /* ================= projects (saved in this browser) ================= */
@@ -388,7 +440,7 @@ function offerSave(filename, data){
 }
 
 /* ================= calculation ================= */
-function compute(){
+function compute(over){
   const acts = state.acts.map((r,i) => ({ i, id:String(r.id).trim().toUpperCase(), preds:parsePreds(r.preds), raw:r }));
   const errors = [], byId = new Map();
   acts.forEach(a => {
@@ -412,6 +464,7 @@ function compute(){
       a.invalid = !a.missing && (A < 0 || !(A <= M && M <= B));
     }
     a.t = a.missing ? 0 : Math.max(0, a.dur);
+    if (over && over.has(a.id)) { a.t = Math.max(0, over.get(a.id)); a.dur = a.t; }
     a.succs = [];
   });
   acts.forEach(a => a.preds.forEach(p => byId.get(p).succs.push(a.id)));
@@ -595,10 +648,10 @@ function readPaste(){
   const cur = store.projects[store.current];
   const lines = [`<span class="ok"><b>Found ${n} activities:</b> ${parsed.acts.map(a => esc(a.id) + (a.preds ? ' ← ' + esc(a.preds) : '')).join(' · ')}</span>`];
   if (noTime.length) lines.push(`<span class="warnt">No time found for ${noTime.map(esc).join(', ')}. You can type it into the table afterward.</span>`);
-  if (parsed.skipped.length) lines.push(`<span class="warnt">Skipped ${parsed.skipped.length} line${parsed.skipped.length > 1 ? 's' : ''} without an activity ID, such as titles: ${parsed.skipped.slice(0, 3).map(l => '“' + esc(l.trim().slice(0, 40)) + '”').join(', ')}${parsed.skipped.length > 3 ? ' …' : ''}</span>`);
+  if (parsed.skipped.length) lines.push(`<span class="sub">Left out ${parsed.skipped.length} line${parsed.skipped.length > 1 ? 's' : ''} that ${parsed.skipped.length > 1 ? 'aren\'t activities' : 'isn\'t an activity'} (titles and totals are fine to leave out): ${parsed.skipped.slice(0, 3).map(l => '“' + esc(l.trim().slice(0, 40)) + '”').join(', ')}${parsed.skipped.length > 3 ? ' …' : ''}</span>`);
   lines.push(state.acts.length
     ? `<span>It will open as a new project. “${esc(cur.name)}” stays saved in your projects list.</span>`
-    : `<span>It will go into the current empty project, “${esc(cur.name)}”.</span>`);
+    : `<span>It will go into the current empty project, “${esc(cur.name)}”. You can rename it under Project before or after loading.</span>`);
   pv.innerHTML = lines.join('');
   setPasteButtons();
 }
@@ -748,7 +801,9 @@ const NET_STYLE = `
 .pc-div{stroke:#9a9a9a;stroke-width:1;stroke-dasharray:6 5}
 .pc-cap{font:bold 18px Arial,Helvetica,sans-serif;fill:#c00000;text-decoration:underline}
 .pc-note{font:bold 15px "Times New Roman",Times,serif;fill:#1a1aa6}
-.pc-key{font:12.5px Arial,Helvetica,sans-serif;fill:#222}`;
+.pc-key{font:12.5px Arial,Helvetica,sans-serif;fill:#222}
+.pc-b{font-weight:bold}
+.pc-src{font:italic 12.5px Arial,Helvetica,sans-serif;fill:#444}`;
 const BIG = { C1: 32, C2: 42, RH: 27, cls: '' }, SMALL = { C1: 33, C2: 35, RH: 24, cls: ' sm' };
 const dimsW = d => d.C1 + 2*d.C2, dimsH = d => d.RH*2;
 
@@ -768,16 +823,16 @@ function realEdges(res){
   });
   return out;
 }
-function boxSvg(a, x, y, d, step, showCrit){
+function boxSvg(a, x, y, d, step, showCrit, opt){
   const W = dimsW(d), H = dimsH(d), crit = showCrit && a.crit;
   const v = (val, show) => show ? fmt(val) : '';
   const base = Math.round(d.RH*0.7);
-  const cell = (cx, cy, w, txt, cls) => `<rect class="pc-cell" x="${cx}" y="${cy}" width="${w}" height="${d.RH}"/>` +
+  const cell = (cx, cy, w, txt, cls, fill) => `<rect class="pc-cell" x="${cx}" y="${cy}" width="${w}" height="${d.RH}"${fill ? ` style="fill:${fill}"` : ''}/>` +
     (txt !== '' ? `<text class="${cls}${d.cls}" x="${cx + w/2}" y="${cy + base}" text-anchor="middle">${txt}</text>` : '');
   return `<g><title>${esc(a.id)}${a.raw.desc ? ': ' + esc(a.raw.desc) : ''} (time ${a.missing ? '?' : fmt(a.dur)})
 ES ${fmt(a.es)} · EF ${fmt(a.ef)} · LS ${fmt(a.ls)} · LF ${fmt(a.lf)} · Slack ${fmt(a.slack)}</title>
     ${cell(x, y, d.C1, esc(a.id), 'pc-id')}${cell(x + d.C1, y, d.C2, v(a.es, step >= 2), 'pc-num')}${cell(x + d.C1 + d.C2, y, d.C2, v(a.ef, step >= 2), 'pc-num')}
-    ${cell(x, y + d.RH, d.C1, a.missing ? '?' : fmt(a.dur), 'pc-id')}${cell(x + d.C1, y + d.RH, d.C2, v(a.ls, step >= 3), 'pc-num')}${cell(x + d.C1 + d.C2, y + d.RH, d.C2, v(a.lf, step >= 3), 'pc-num')}
+    ${cell(x, y + d.RH, d.C1, a.missing ? '?' : fmt(a.dur), opt && opt.hiTime ? 'pc-id pc-b' : 'pc-id', opt && opt.hiTime ? '#cfdcf3' : '')}${cell(x + d.C1, y + d.RH, d.C2, v(a.ls, step >= 3), 'pc-num')}${cell(x + d.C1 + d.C2, y + d.RH, d.C2, v(a.lf, step >= 3), 'pc-num')}
     <rect class="pc-out${crit ? ' crit' : ''}" x="${x}" y="${y}" width="${W}" height="${H}"/></g>`;
 }
 function arrowSvg(pts, crit, small, noHead){
@@ -820,8 +875,8 @@ function enumerateStarts(maxL, maxBands, visit){
 /* ================= layout A: class style, wrapped rows with connector circles ================= */
 const SP = { wide: { gx: 74, gy: 34, pad: 22 }, page: { gx: 46, gy: 22, pad: 16 } };
 const MSW = 92, MSH = 50, CR = 15, BANDGAP = 34;
-function buildBands(res, starts, sp, doOrder, showCrit){
-  const W = dimsW(BIG), H = dimsH(BIG);
+function buildBands(res, starts, sp, doOrder, showCrit, rank, dims){
+  const W = dimsW(dims || BIG), H = dimsH(dims || BIG);
   const { byId } = res, { L, maxL } = res.lv, NB = starts.length;
   const bandOf = l => { let b = 0; for (let k = 0; k < NB; k++) if (l >= starts[k]) b = k; return b; };
   const bands = starts.map((lo, b) => ({ lo, hi: b + 1 < NB ? starts[b+1] - 1 : maxL + 1, cols: new Map(), hasIn: false, hasOut: false }));
@@ -854,7 +909,7 @@ function buildBands(res, starts, sp, doOrder, showCrit){
       chains.forEach(({ chain }) => { if (info.get(chain[0]).band !== bi) return; for (let k = 0; k < chain.length - 1; k++) { push(nbOut, chain[k], chain[k+1]); push(nbIn, chain[k+1], chain[k]); } });
       const bary = (id, m) => { const n = m.get(id) || []; return n.length ? n.reduce((s, x) => s + pos.get(x), 0) / n.length : pos.get(id); };
       const pull = id => (showCrit && byId.get(id)?.crit) ? 0.35 : 0;
-      const sweep = (k, m) => { const c = B.cols.get(k); const key = new Map(c.map(id => [id, bary(id, m) * (1 - pull(id))])); c.sort((x, y) => key.get(x) - key.get(y)); setPos(); };
+      const sweep = (k, m) => { const c = B.cols.get(k); const key = new Map(c.map(id => [id, bary(id, m) * (1 - pull(id)) + (rank ? rank(id)*1000 : 0)])); c.sort((x, y) => key.get(x) - key.get(y)); setPos(); };
       for (let it = 0; it < 10; it++) { keys.slice(1).forEach(k => sweep(k, nbIn)); keys.slice(0, -1).reverse().forEach(k => sweep(k, nbOut)); }
       keys.slice(1).forEach(k => sweep(k, nbIn));
     }
@@ -1169,7 +1224,9 @@ function tableSvg(res){
     });
     y += rowH;
   });
-  y += 22;
+  const total = res.acts.reduce((t, a) => t + a.t, 0);
+  s += `<rect x="${xs[0]}" y="${y}" width="${cols[0][1]}" height="${rowH}" fill="#e8e8e8" stroke="#9aa5b1"/><rect x="${xs[1]}" y="${y}" width="${cols[1][1]}" height="${rowH}" fill="#fff" stroke="#9aa5b1"/><text x="${xs[1] + cols[1][1] - 7}" y="${y + 16.5}" text-anchor="end" class="td b">Total Time Required</text><rect x="${xs[2]}" y="${y}" width="${cols[2][1]}" height="${rowH}" fill="#fff" stroke="#9aa5b1"/><text x="${xs[2] + cols[2][1]/2}" y="${y + 16.5}" text-anchor="middle" class="td b">${esc(fmt(total))}</text><rect x="${xs[3]}" y="${y}" width="${W - pad - xs[3]}" height="${rowH}" fill="#fff" stroke="#9aa5b1"/>`;
+  y += rowH + 22;
   s += `<text x="${pad}" y="${y}" class="td b">Project completion time: ${esc(fmt(res.T))} ${esc(u)}</text>`;
   res.paths.forEach(p => wrapLine('Critical path: Start – ' + p.join(' – ') + ' – Finish', W - 2*pad, 7.6).forEach(l => { y += 20; s += `<text x="${pad}" y="${y}" class="td b red">${esc(l)}</text>`; }));
   y += pad + 4;
@@ -1228,7 +1285,7 @@ const picCache = {};
 let picTimer = null;
 function schedulePictures(){
   clearTimeout(picTimer);
-  picTimer = setTimeout(() => ['net-svg', 'gantt-svg'].forEach(id => {
+  picTimer = setTimeout(() => ['net-svg', 'gantt-svg', 'safe-net-svg', 'safe-gantt-svg'].forEach(id => {
     const svg = document.getElementById(id); if (!svg) return;
     const key = svg.outerHTML;
     if (picCache[id] && picCache[id].key === key) return;
@@ -1263,7 +1320,9 @@ function wordTableHTML(res){
   const head = ['Activity', 'Description', (pert ? 'tₑ' : 'Time') + ' (' + u + ')', 'Predecessors', 'ES', 'EF', 'LS', 'LF', 'Slack', 'Critical'];
   const rows = res.acts.map(a => `<tr>${td(a.id, 'font-weight:bold;text-align:center;background:#e8e8e8')}${td(a.raw.desc || '')}${td(fmt(a.dur), 'text-align:center')}${td(a.preds.join(', ') || '–', 'text-align:center')}${
     ['es','ef','ls','lf','slack'].map(k => td(fmt(a[k]), 'text-align:center')).join('')}${td(a.crit ? 'Yes' : 'No', 'text-align:center;font-weight:bold;' + (a.crit ? 'color:#d40000' : ''))}</tr>`).join('');
-  return `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt"><tr>${head.map(th).join('')}</tr>${rows}</table>
+  const total = res.acts.reduce((t, a) => t + a.t, 0);
+  const totalRow = `<tr>${td('', 'background:#e8e8e8')}${td('Total Time Required', 'font-weight:bold;text-align:right')}${td(fmt(total), 'text-align:center;font-weight:bold')}<td colspan="7" style="border:1px solid #9aa5b1"></td></tr>`;
+  return `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt"><tr>${head.map(th).join('')}</tr>${rows}${totalRow}</table>
     <p style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><b>Project completion time:</b> ${esc(fmt(res.T))} ${esc(u)}<br><b style="color:#d40000">Critical path:</b> <span style="color:#d40000">${esc(res.paths.map(p => 'Start – ' + p.join(' – ') + ' – Finish').join('; '))}</span></p>`;
 }
 function tsvOf(res){
@@ -1312,11 +1371,386 @@ $('#backup').addEventListener('click', async () => {
     : `<span>Copying was blocked. Click in the box, select all (Ctrl+A or ⌘A) and copy:</span><textarea readonly style="min-height:90px">${esc(code)}</textarea>`;
 });
 
+/* ================= Safe Deadline: shifting resources from slack ================= */
+// A shift moves time from an activity that has slack (the donor) to one that is critical (the receiver),
+// at no added cost: the receiver gets shorter by that much, and the donor gets longer by the same amount.
+const NAVY = '#123f91';
+const CSIZE = { standard: 13, large: 15, xlarge: 17 };
+const HEX = /^#[0-9a-f]{6}$/i;
+const boxColor = () => HEX.test(state.safe.cbox || '') ? state.safe.cbox : NAVY;
+const textColor = () => HEX.test(state.safe.ctext || '') ? state.safe.ctext : '#ffffff';
+const unitOf = () => state.unit || 'weeks';
+const labelOf = () => (state.safe.label || '').trim() || 'Safe Deadline';
+const plural = (n, u) => Math.abs(n - 1) < EPS ? u.replace(/s$/, '') : u;
+const NUMWORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const joinAnd = list => list.length <= 1 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+function mergePaths(paths){
+  if (paths.length < 2 || !paths.every(p => p.length === paths[0].length)) return paths.map(p => p.join(' – '));
+  return [paths[0].map((_, k) => [...new Set(paths.map(p => p[k]))].join('/')).join(' – ')];
+}
+function safePlan(base){
+  const u = unitOf(), give = new Map(), recv = new Map(), checks = [];
+  const get = id => base.byId.get(String(id || '').trim().toUpperCase());
+  state.safe.shifts.forEach((s, i) => {
+    const f = get(s.from), t = get(s.to), w = num(s.w), c = { i, level: 'ok', msg: '' };
+    if (!f || !t) { c.level = 'bad'; c.msg = 'Choose both activities.'; checks.push(c); return; }
+    if (f === t) { c.level = 'bad'; c.msg = 'Choose two different activities.'; checks.push(c); return; }
+    if (!isFinite(w) || w <= 0) { c.level = 'bad'; c.msg = `Enter how many ${u} to shift.`; checks.push(c); return; }
+    const msgs = [];
+    const already = (give.get(f.id) || []).reduce((t, x) => t + x[1], 0);
+    if (w + already > f.slack + EPS) { c.level = 'bad'; msgs.push(already ? `${f.id} has ${fmt(f.slack)} ${plural(f.slack, u)} of slack and already lends ${fmt(already)}, so it can't give ${fmt(w)} more.` : `${f.id} has only ${fmt(f.slack)} ${plural(f.slack, u)} of slack, so it can't give ${fmt(w)}.`); }
+    if (t.t - w < 1 - EPS) { c.level = 'bad'; msgs.push(`That would leave ${t.id} with less than 1 ${plural(1, u)}.`); }
+    if (!(f.es < t.ef - EPS && t.es < f.lf - EPS)) { if (c.level === 'ok') c.level = 'warn'; msgs.push(`${f.id} and ${t.id} never run at the same time, so they can't share resources.`); }
+    if (!t.crit) { if (c.level === 'ok') c.level = 'warn'; msgs.push(`${t.id} isn't critical, so shortening it won't finish the project sooner.`); }
+    c.msg = msgs.join(' ') || `${f.id} runs at the same time as ${t.id} and stays within its ${fmt(f.slack)} ${plural(f.slack, u)} of slack.`;
+    checks.push(c);
+    (give.get(f.id) || give.set(f.id, []).get(f.id)).push([t.id, w]);
+    (recv.get(t.id) || recv.set(t.id, []).get(t.id)).push([f.id, w]);
+  });
+  const over = new Map(), roles = new Map();
+  new Set([...give.keys(), ...recv.keys()]).forEach(id => {
+    const g = (give.get(id) || []).reduce((s, x) => s + x[1], 0), r = (recv.get(id) || []).reduce((s, x) => s + x[1], 0);
+    over.set(id, Math.max(0, base.byId.get(id).t + g - r));
+    roles.set(id, g && r ? 'both' : g ? 'give' : 'recv');
+  });
+  return { over, roles, give, recv, checks };
+}
+function autoTexts(base, safe, plan){
+  const u = unitOf(), out = new Map();
+  plan.roles.forEach((role, id) => {
+    const a = base.byId.get(id), s = safe.byId.get(id);
+    const g = plan.give.get(id) || [], r = plan.recv.get(id) || [];
+    const gw = g.reduce((t, x) => t + x[1], 0), rw = r.reduce((t, x) => t + x[1], 0);
+    const from = joinAnd(r.map(x => x[0])), to = joinAnd(g.map(x => x[0]));
+    const slack = a.slack < EPS ? `${id} has no slack.` : `${id} has ${fmt(a.slack)} ${plural(a.slack, u)} of slack.`;
+    const change = `${fmt(a.t)} → ${fmt(s.t)} ${plural(s.t, u)}`;
+    if (role === 'recv') out.set(id, `${slack} It borrows ${fmt(rw)} ${plural(rw, u)} of resources from ${from}: ${change}.`);
+    else if (role === 'give') out.set(id, `${slack} It lends ${fmt(gw)} ${plural(gw, u)} of resources to ${to}: ${change}, ${fmt(s.slack)} ${plural(s.slack, u)} of slack left.`);
+    else out.set(id, `${id} lends ${fmt(gw)} ${plural(gw, u)} to ${to} and borrows ${fmt(rw)} from ${from}: ${change}.`);
+  });
+  const n = state.safe.shifts.length, saved = base.T - safe.T;
+  const newly = safe.acts.filter(a => a.crit && !plan.roles.has(a.id) && !base.byId.get(a.id).crit).map(a => a.id);
+  out.set('__summary', `${labelOf()}: ${fmt(safe.T)} ${u}, ${fmt(saved)} ${plural(saved, u)} sooner than the ${fmt(base.T)}-${u.replace(/s$/, '')} PERT/CPM Deadline, at no added cost.${newly.length ? ` ${joinAnd(newly)} ${newly.length > 1 ? 'are' : 'is'} now also critical.` : ''}`);
+  return out;
+}
+const textFor = (autos, id) => { const t = (state.safe.texts[id] || '').trim(); return t || autos.get(id) || ''; };
+function titleSvg(title, x, y, size){
+  if (!title) return '';
+  const m = title.match(/^(\s*attachment\s+[^:]+:)(.*)$/i);
+  return m
+    ? `<text x="${x}" y="${y}" style="font:bold ${size}px Arial,Helvetica,sans-serif;text-decoration:underline"><tspan fill="${NAVY}">${esc(m[1])}</tspan><tspan fill="#111">${esc(m[2])}</tspan></text>`
+    : `<text x="${x}" y="${y}" style="font:bold ${size}px Arial,Helvetica,sans-serif;text-decoration:underline;fill:#111">${esc(title)}</text>`;
+}
+function navyArrow(x1, y1, x2, y2){
+  const ang = Math.atan2(y2 - y1, x2 - x1), L = 13, Wd = 7, bx = x2 - L*Math.cos(ang), by = y2 - L*Math.sin(ang), px = -Math.sin(ang)*Wd, py = Math.cos(ang)*Wd;
+  const col = boxColor();
+  return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${col}" stroke-width="3.2"/><polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${(bx + px).toFixed(1)},${(by + py).toFixed(1)} ${(bx - px).toFixed(1)},${(by - py).toFixed(1)}" fill="${col}"/>`;
+}
+function calloutSvg(x, y, w, lines, lh, fs, pad){
+  return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w}" height="${(lines.length*lh + 2*pad - (lh - fs)).toFixed(1)}" fill="${boxColor()}" rx="2"/>` +
+    lines.map((l, k) => `<text x="${(x + pad).toFixed(1)}" y="${(y + pad + fs*0.85 + k*lh).toFixed(1)}" style="font:bold ${fs}px Arial,Helvetica,sans-serif;fill:${textColor()}">${esc(l)}</text>`).join('');
+}
+
+/* ---- Attachment 4 style: the network on the new schedule, with callouts ---- */
+function drawSafeNetwork(res, roles, texts, orient){
+  res.lv = levelsOf(res);
+  const D = SMALL, W = dimsW(D), H = dimsH(D), sp = { gx: 38, gy: 14, pad: 14 };
+  const FS = CSIZE[state.safe.csize] || 15, CW = 214 + (FS - 13)*16, LH = Math.round(FS*1.25), CP = 8, GAP = 10, ARROW = 24;
+  const title = state.safe.title.trim(), source = state.safe.source.trim(), titleH = title ? 44 : 0;
+  const rank = id => { const r = roles.get(id); if (r === 'give') return 1; if (r) return -1; const a = res.byId.get(id); return a && a.crit ? -0.4 : 0; };
+  const notes = [...roles.keys()].map(id => ({ id, text: texts.get(id), up: roles.get(id) !== 'give' }));
+  const sum = texts.get('__summary'); if (sum) notes.push({ id: '__F', text: sum, up: true });
+  notes.forEach(n => { n.lines = wrapLine(n.text, CW - 2*CP, FS*0.585); n.h = n.lines.length*LH + 2*CP - (LH - FS); });
+  const caps = w => {
+    const lines = [];
+    mergePaths(res.paths).forEach(p => wrapLine(labelOf() + ' Critical Path: Start – ' + p + ' – Finish', w - 32, 10.6).forEach(l => lines.push({ cls: 'pc-cap', t: l, h: 25 })));
+    if (source) wrapLine(source, w - 32, 6.4).forEach(l => lines.push({ cls: 'pc-src', t: l, h: 18 }));
+    return lines;
+  };
+  const plan = (starts, doOrder) => {
+    const lay = buildBands(res, starts, sp, doOrder, true, rank, D);
+    const { bands, info: ni, pos } = lay;
+    const per = bands.map(() => ({ up: [], down: [] }));
+    notes.forEach(n => { if (ni.has(n.id)) per[ni.get(n.id).band][n.up ? 'up' : 'down'].push(Object.assign({}, n)); });
+    const width = Math.max(lay.width, ...per.map(p => Math.max(p.up.length, p.down.length)*(CW + GAP) + 2*sp.pad));
+    let y = sp.pad + titleH;
+    bands.forEach((b, i) => {
+      const p = per[i];
+      p.upH = p.up.length ? Math.max(...p.up.map(c => c.h)) + ARROW : 0; p.upTop = y; y += p.upH;
+      b.top = y; y += b.h;
+      p.dnH = p.down.length ? Math.max(...p.down.map(c => c.h)) + ARROW : 0; p.dnTop = y + ARROW; y += p.dnH;
+      if (i < bands.length - 1) y += BANDGAP;
+    });
+    return { lay, per, width, netH: y + sp.pad };
+  };
+  const page = PAGE[orient]; let best = null;
+  enumerateStarts(res.lv.maxL, 3, starts => {
+    const p = plan(starts, false), h = p.netH + capHeight(caps(p.width));
+    const scale = Math.min(page.w / p.width, page.h / h), score = scale*(1 - 0.04*(starts.length - 1));
+    if (!best || score > best.score) best = { score, starts };
+  });
+  const P = plan(best.starts, true), { lay, per, width } = P, { bands, info: ni, chains, pos } = lay, { byId } = res;
+  const B = id => bands[ni.get(id).band];
+  const Y = id => { const b = B(id); return b.top + ((b.rows - 1)/2 + pos.get(id))*(H + sp.gy) + Math.max(H, MSH)/2; };
+  const X = id => { const n = ni.get(id), b = B(id); return n.kind === 'in' ? sp.pad : n.kind === 'out' ? b.outCx - CR : b.colX(n.col); };
+  const outX = id => { const k = ni.get(id).kind; return k === 'ms' ? X(id) + W/2 + MSW/2 : k === 'in' ? sp.pad + 2*CR : X(id) + W; };
+  const inX = id => { const k = ni.get(id).kind; return k === 'ms' ? X(id) + W/2 - MSW/2 : k === 'out' ? B(id).outCx - CR : X(id); };
+  const half = id => ni.get(id).kind === 'ms' ? MSH/2 : H/2;
+  const outs = [...ni.entries()].filter(([, n]) => n.kind === 'out').sort((a, b) => a[1].band - b[1].band || pos.get(a[0]) - pos.get(b[0]));
+  const renum = new Map(); outs.forEach(([, n]) => { if (!renum.has(n.n)) renum.set(n.n, renum.size + 1); });
+  ni.forEach(n => { if (n.kind === 'in' || n.kind === 'out') n.n = renum.get(n.n) ?? n.n; });
+  const arrow = ({ chain, c }) => {
+    const pts = [[outX(chain[0]), Y(chain[0])]];
+    chain.slice(1, -1).forEach(d => { pts.push([X(d), Y(d)], [X(d) + W, Y(d)]); });
+    const v = chain[chain.length - 1]; pts.push([inX(v), Y(v)]);
+    return arrowSvg(pts, c, false);
+  };
+  const node = id => {
+    const n = ni.get(id);
+    if (n.kind === 'dummy') return '';
+    if (n.kind === 'in' || n.kind === 'out') {
+      const cx = n.kind === 'in' ? sp.pad + CR : B(id).outCx, cy = Y(id);
+      return `<circle class="pc-conn${n.crit ? ' crit' : ''}" cx="${cx}" cy="${cy}" r="${CR}"/><text class="pc-ctext" x="${cx}" y="${cy + 4.5}" text-anchor="middle">${n.n}</text>`;
+    }
+    if (n.kind === 'ms') {
+      const cx = X(id) + W/2, y = Y(id);
+      return `<rect class="pc-ms${res.paths.length ? ' crit' : ''}" x="${cx - MSW/2}" y="${y - MSH/2}" width="${MSW}" height="${MSH}"/><text class="pc-mstext" x="${cx}" y="${y + 7}" text-anchor="middle">${id === '__S' ? 'Start' : 'Finish'}</text>`;
+    }
+    return boxSvg(byId.get(id), X(id), Y(id) - H/2, D, 4, true, { hiTime: roles.has(id) });
+  };
+  // Callouts: spread along each band, as close above (or below) their box as they fit
+  const place = (list, ) => {
+    list.forEach(c => { c.tx = X(c.id) + W/2; });
+    list.sort((a, b) => a.tx - b.tx);
+    let prev = sp.pad - GAP; list.forEach(c => { c.x = Math.max(c.tx - CW/2, prev + GAP, sp.pad); prev = c.x + CW; });
+    let next = width - sp.pad + GAP; for (let k = list.length - 1; k >= 0; k--) { const c = list[k]; if (c.x + CW > next - GAP) c.x = next - GAP - CW; next = c.x; }
+  };
+  let callouts = '';
+  bands.forEach((b, i) => {
+    const p = per[i]; place(p.up); place(p.down);
+    p.up.forEach(c => { c.y = p.upTop + p.upH - ARROW - c.h; const sx = Math.min(Math.max(c.tx, c.x + 18), c.x + CW - 18);
+      callouts += calloutSvg(c.x, c.y, CW, c.lines, LH, FS, CP) + navyArrow(sx, c.y + c.h, c.tx, Y(c.id) - half(c.id) - 3); });
+    p.down.forEach(c => { c.y = p.dnTop; const sx = Math.min(Math.max(c.tx, c.x + 18), c.x + CW - 18);
+      callouts += calloutSvg(c.x, c.y, CW, c.lines, LH, FS, CP) + navyArrow(sx, c.y, c.tx, Y(c.id) + half(c.id) + 3); });
+  });
+  const dividers = bands.slice(1).map(b => { const y = b.top - per[bands.indexOf(b)].upH - BANDGAP/2; return `<line class="pc-div" x1="10" y1="${y}" x2="${width - 10}" y2="${y}"/>`; }).join('');
+  const lines = caps(width), height = P.netH + capHeight(lines);
+  const body = `${titleSvg(title, 16, 30, 22)}<rect class="pc-bg" x="1" y="${titleH + 1}" width="${width - 2}" height="${P.netH - titleH - 2}"/>${dividers}
+    ${chains.filter(c => !c.c).map(arrow).join('')}${chains.filter(c => c.c).map(arrow).join('')}
+    ${[...ni.keys()].map(node).join('')}${callouts}${capSvg(lines, P.netH)}`;
+  return { body, width, height, font: 14.5 };
+}
+
+/* ---- 48-week style Gantt: the new schedule, with the slack use marked ---- */
+function drawSafeGantt(base, res, plan, texts, orient){
+  const G = state.g, idOnly = G.labels === 'id', u = unitOf();
+  const cfg = orient === 'portrait'
+    ? { total: 624, labelW: idOnly ? 40 : 172, rowH: 19, f: 9.5, chars: 30, tick: 8.5, CW: 168, cf: 9.2, lh: 11.6 }
+    : { total: 864, labelW: idOnly ? 44 : 236, rowH: 19, f: 10.5, chars: 40, tick: 9, CW: 214, cf: 10, lh: 12.6 };
+  const k = (CSIZE[state.safe.csize] || 15)/13; cfg.cf *= k; cfg.lh *= k; cfg.CW = Math.round(cfg.CW*(0.7 + 0.3*k));
+  const title = state.safe.gtitle.trim(), source = state.safe.source.trim(), titleH = title ? 32 : 0;
+  const rows = G.sort ? [...res.acts].sort((a, b) => a.es - b.es || a.i - b.i) : res.acts;
+  const T = Math.ceil(Math.max(res.T, base.T));
+  const top = titleH + 56, plotX = cfg.labelW, plotW = cfg.total - cfg.labelW - cfg.CW - 26, colX = plotX + plotW + 18;
+  const pxU = (plotW - 12)/T, xs = v => plotX + 6 + v*pxU, plotH = rows.length*cfg.rowH + 8;
+  const rowY = k => top + 4 + k*cfg.rowH + cfg.rowH/2;
+  const every = pxU >= 18 ? 1 : pxU >= 9 ? 2 : pxU >= 4 ? 4 : 10;
+  const [bg, grid] = GBG[G.bg] || GBG.tan, barH = Math.max(7, cfg.rowH*0.52);
+  let g = `<defs>
+    <pattern id="sg-extra" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${NAVY}" stroke-width="2.6"/></pattern>
+    <pattern id="sg-saved" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(-45)"><rect width="5" height="5" fill="#fde8e6"/><line x1="0" y1="0" x2="0" y2="5" stroke="#e58a84" stroke-width="1.4"/></pattern></defs>
+    ${titleSvg(title, 8, 22, 17)}
+    <text x="8" y="${top - 8}" style="font:bold ${cfg.f + 1}px Arial,Helvetica,sans-serif;fill:#222">${idOnly ? 'ID' : 'Activity'}</text>
+    <rect x="${plotX}" y="${top}" width="${plotW}" height="${plotH}" fill="${bg}" stroke="#222" stroke-width="1.3"/>`;
+  rows.forEach((a, k) => { if (k % 2) g += `<rect x="${plotX + 1}" y="${top + 4 + k*cfg.rowH}" width="${plotW - 2}" height="${cfg.rowH}" fill="#000" opacity=".045"/>`; });
+  for (let t = 0; t <= T; t += every) g += `<line x1="${xs(t)}" y1="${top + 1}" x2="${xs(t)}" y2="${top + plotH - 1}" stroke="${grid}" stroke-width=".7"/><text x="${xs(t)}" y="${top - 6}" text-anchor="middle" style="font:${cfg.tick}px Arial,Helvetica,sans-serif;fill:#222">${t}</text>`;
+  // Deadline lines
+  g += `<line x1="${xs(base.T)}" y1="${top - 40}" x2="${xs(base.T)}" y2="${top + plotH}" stroke="#555" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <text x="${xs(base.T) - 4}" y="${top - 32}" text-anchor="end" style="font:bold ${cfg.f}px Arial,Helvetica,sans-serif;fill:#444">PERT/CPM Deadline: ${fmt(base.T)}</text>
+    <line x1="${xs(res.T)}" y1="${top - 26}" x2="${xs(res.T)}" y2="${top + plotH}" stroke="${NAVY}" stroke-width="2.4"/>
+    <text x="${xs(res.T) - 4}" y="${top - 18}" text-anchor="end" style="font:bold ${cfg.f}px Arial,Helvetica,sans-serif;fill:${NAVY}">${esc(labelOf())}: ${fmt(res.T)}</text>`;
+  const ends = new Map();
+  rows.forEach((a, k) => {
+    const y = rowY(k), role = plan.roles.get(a.id), crit = a.crit, b0 = base.byId.get(a.id);
+    const label = idOnly ? a.id : `${a.id}  ${a.raw.desc || ''}`.trim();
+    g += `<text x="8" y="${y + cfg.f*0.35}" style="font:${crit ? 'bold ' : ''}${cfg.f}px Arial,Helvetica,sans-serif;fill:${crit ? RED : '#222'}">${esc(label.length > cfg.chars ? label.slice(0, cfg.chars - 1) + '…' : label)}</text>`;
+    const x1 = xs(a.es), x2 = xs(a.ef), fill = crit ? RED : '#3a3f47';
+    let end = x2;
+    if (a.slack > EPS) { g += `<path d="M${x2},${y} H${xs(a.lf)} M${xs(a.lf)},${y - 3} V${y + 3}" stroke="#4d4d4d" stroke-width="1.3" stroke-dasharray="3 3" fill="none"/>`; end = xs(a.lf); }
+    const extra = role ? a.t - b0.t : 0;
+    if (extra > EPS) {
+      const xm = xs(a.ef - extra);
+      g += `<rect x="${x1}" y="${y - barH/2}" width="${Math.max(1, xm - x1)}" height="${barH}" fill="${fill}"/><rect x="${xm}" y="${y - barH/2}" width="${x2 - xm}" height="${barH}" fill="url(#sg-extra)" stroke="${NAVY}" stroke-width="1.2"/>`;
+    } else {
+      g += `<rect x="${x1}" y="${y - barH/2}" width="${Math.max(2, x2 - x1)}" height="${barH}" fill="${fill}" rx="1.5"/>`;
+      if (extra < -EPS) { const xg = xs(a.ef - extra); g += `<rect x="${x2}" y="${y - barH/2}" width="${xg - x2}" height="${barH}" fill="url(#sg-saved)" stroke="${RED}" stroke-width="1.2" stroke-dasharray="3 2"/>`; end = Math.max(end, xg); }
+    }
+    if (G.nums) g += `<text x="${end + 4}" y="${y + 3.5}" style="font:${cfg.f - 1.5}px Arial,Helvetica,sans-serif;fill:#333">${fmt(a.es)}–${fmt(a.ef)}</text>`;
+    ends.set(a.id, { y, x: end + (G.nums ? 34 : 4) });
+  });
+  // Callouts in a column at the right, each as near its row as it fits, with an arrow to the bar
+  const notes = [{ id: '__summary', ty: top - 22, tx: xs(res.T) + 3 }];
+  plan.roles.forEach((r, id) => { const e = ends.get(id); if (e) notes.push({ id, ty: e.y, tx: Math.min(e.x, colX - 8) }); });
+  const pad = 7; let prev = titleH + 4, cg = '';
+  notes.forEach(n => { n.lines = wrapLine(texts.get(n.id) || '', cfg.CW - 2*pad, cfg.cf*0.56); n.h = n.lines.length*cfg.lh + 2*pad - (cfg.lh - cfg.cf); });
+  notes.slice(1).sort((a, b) => a.ty - b.ty);
+  const ordered = [notes[0], ...notes.slice(1).sort((a, b) => a.ty - b.ty)];
+  ordered.forEach(n => { n.y = Math.max(n.ty - n.h/2, prev + 6); prev = n.y + n.h; });
+  ordered.forEach(n => {
+    const sy = Math.min(Math.max(n.ty, n.y + 8), n.y + n.h - 8);
+    cg += calloutSvg(colX, n.y, cfg.CW, n.lines, cfg.lh, cfg.cf, pad) + navyArrow(colX, sy, n.tx + 2, n.ty);
+  });
+  const axY = top + plotH + 6;
+  for (let t = 0; t <= T; t++) { const major = t % every === 0; if (major || pxU >= 4) g += `<line x1="${xs(t)}" y1="${axY}" x2="${xs(t)}" y2="${axY + (major ? 9 : 5)}" stroke="#222" stroke-width="1.1"/>`;
+    if (major) g += `<text x="${xs(t)}" y="${axY + 10 + cfg.tick}" text-anchor="middle" style="font:${cfg.tick}px Arial,Helvetica,sans-serif;fill:#222">${t}</text>`; }
+  let ly = axY + cfg.tick + 30;
+  g += `<text x="${plotX + plotW/2}" y="${ly}" text-anchor="middle" style="font:bold ${cfg.f + 0.5}px Arial,Helvetica,sans-serif;fill:#222">Time (in ${esc(u)})</text>`;
+  ly += 22;
+  const lf = `font:${cfg.f}px Arial,Helvetica,sans-serif;fill:#222`;
+  const keys = [
+    [`<rect x="0" y="-8" width="24" height="9" fill="${RED}"/>`, 'Critical'],
+    [`<rect x="0" y="-8" width="24" height="9" fill="#3a3f47"/>`, 'Has slack'],
+    [`<path d="M0,-3.5 H24" stroke="#4d4d4d" stroke-width="1.3" stroke-dasharray="3 3"/>`, 'Slack left'],
+    [`<rect x="0" y="-8" width="24" height="9" fill="url(#sg-extra)" stroke="${NAVY}" stroke-width="1.2"/>`, `Extra ${u} from shifting resources`],
+    [`<rect x="0" y="-8" width="24" height="9" fill="url(#sg-saved)" stroke="${RED}" stroke-width="1.2" stroke-dasharray="3 2"/>`, `${u.charAt(0).toUpperCase() + u.slice(1)} saved`]
+  ];
+  let lx = 8;
+  keys.forEach(([sym, txt]) => { const w = 32 + txt.length*cfg.f*0.52 + 16; if (lx + w > cfg.total - 8) { lx = 8; ly += 18; } g += `<g transform="translate(${lx},${ly})">${sym}<text x="30" y="0" style="${lf}">${esc(txt)}</text></g>`; lx += w; });
+  ly += 12;
+  if (source) wrapLine(source, cfg.total - 16, cfg.f*0.5).forEach(l => { ly += 16; g += `<text x="8" y="${ly}" style="font:italic ${cfg.f}px Arial,Helvetica,sans-serif;fill:#444">${esc(l)}</text>`; });
+  const h = Math.max(ly + 14, prev + 10);
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="safe-gantt-svg" width="${cfg.total}" height="${h}" viewBox="0 0 ${cfg.total} ${h}" role="img" aria-label="Safe Deadline Gantt chart"><rect width="${cfg.total}" height="${h}" fill="#fff"/>${g}${cg}</svg>`;
+}
+
+/* ---- the Safe Deadline section on the page ---- */
+let calloutKey = '';
+function buildSafeEditor(){
+  const ids = state.acts.map(a => String(a.id).trim().toUpperCase()).filter(Boolean);
+  const opts = sel => '<option value="">Choose…</option>' + ids.map(id => `<option value="${esc(id)}"${id === String(sel || '').toUpperCase() ? ' selected' : ''}>${esc(id)}</option>`).join('');
+  $('#shift-body').innerHTML = state.safe.shifts.length ? state.safe.shifts.map((s, i) => `<tr>
+      <td><select id="sh-${i}-from" data-si="${i}" data-sf="from" aria-label="Shift ${i + 1}: from">${opts(s.from)}</select></td>
+      <td><select id="sh-${i}-to" data-si="${i}" data-sf="to" aria-label="Shift ${i + 1}: to">${opts(s.to)}</select></td>
+      <td><input type="number" id="sh-${i}-w" data-si="${i}" data-sf="w" min="0" step="any" value="${esc(s.w)}" aria-label="Shift ${i + 1}: how much" style="width:72px;text-align:right"></td>
+      <td id="sh-${i}-chk" style="white-space:normal;min-width:260px"></td>
+      <td><button type="button" class="del" data-sdel="${i}" aria-label="Remove shift ${i + 1}">×</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="sub">No shifts yet. Press “Add a shift”.</td></tr>';
+  $('#cbox').value = boxColor(); $('#ctext').value = textColor(); $('#cpreset').value = '';
+  $('#safe-label').value = state.safe.label; $('#safe-title').value = state.safe.title; $('#safe-gtitle').value = state.safe.gtitle; $('#safe-source').value = state.safe.source;
+  document.querySelectorAll('[data-sorient]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sorient === state.safe.orient)));
+  document.querySelectorAll('[data-csize]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.csize === state.safe.csize)));
+  document.querySelectorAll('[data-sgorient]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sgorient === state.safe.gorient)));
+  calloutKey = '';
+}
+function renderSafe(base){
+  const out = $('#safe-results'), ban = $('#safe-banners');
+  const show = (html, hideResults) => { ban.innerHTML = html; out.hidden = !!hideResults; };
+  if (base.errors.length || !base.acts.length) return show('<div class="banner info">This section works once the project above can be calculated.</div>', true);
+  if (state.mode !== 'cpm') return show('<div class="banner info">Resource shifts use single activity times. Switch <b>Method</b> to CPM at the top to use this section.</div>', true);
+  const plan = safePlan(base);
+  plan.checks.forEach(c => { const el = document.getElementById(`sh-${c.i}-chk`); if (el) el.innerHTML = `<span style="color:var(--${c.level === 'ok' ? 'good' : c.level === 'warn' ? 'warn' : 'bad'})">${c.level === 'ok' ? '✓ ' : c.level === 'warn' ? '! ' : '✗ '}${esc(c.msg)}</span>`; });
+  if (!plan.roles.size) { renderIdeas(base, base); return show(state.safe.shifts.length ? '<div class="banner warn">Finish choosing the shifts above to see the new schedule.</div>' : '', true); }
+  const safe = compute(plan.over);
+  renderIdeas(safe.errors.length ? base : safe, base);
+  if (safe.errors.length) return show(`<div class="banner bad">${esc(safe.errors[0])}</div>`, true);
+  const u = unitOf(), saved = base.T - safe.T, bad = plan.checks.filter(c => c.level === 'bad').length;
+  show((bad ? `<div class="banner bad"><b>${bad} shift${bad > 1 ? 's break' : ' breaks'} a rule</b>, marked ✗ above. The charts still show the result, but fix ${bad > 1 ? 'them' : 'it'} before using them.</div>` : '') +
+    (saved < EPS ? `<div class="banner warn"><b>These shifts don't shorten the project.</b> Only shortening critical activities brings the deadline in.</div>` : ''), false);
+  const autos = autoTexts(base, safe, plan), texts = new Map();
+  // Keep "3 → 2 weeks" together on one line inside a callout
+  [...plan.roles.keys(), '__summary'].forEach(id => texts.set(id, textFor(autos, id).replace(/ → /g, '\u00a0→\u00a0')));
+  $('#safe-summary').innerHTML = `
+    <div class="tile"><span class="lbl">PERT/CPM Deadline</span><span class="big">${fmt(base.T)} <small>${esc(u)}</small></span><span class="sub">Before shifting</span></div>
+    <div class="tile"><span class="lbl">${esc(labelOf())}</span><span class="big">${fmt(safe.T)} <small>${esc(u)}</small></span><span class="sub">${saved > EPS ? `${fmt(saved)} ${esc(plural(saved, u))} sooner` : 'No time saved'}</span></div>
+    <div class="tile wide"><span class="lbl">New critical path</span>${mergePaths(safe.paths).map(p => `<div class="path">${esc(p)}</div>`).join('')}</div>`;
+  const key = [...plan.roles.keys()].join(',');
+  if (key !== calloutKey) {
+    calloutKey = key;
+    $('#callout-edit').innerHTML = [...plan.roles.keys(), '__summary'].map(id => `<div class="field" style="margin-top:8px"><label for="ct-${id}">${id === '__summary' ? 'Summary box (next to Finish)' : `${esc(id)} · ${plan.roles.get(id) === 'give' ? 'gives resources' : plan.roles.get(id) === 'recv' ? 'receives resources' : 'gives and receives'}`}</label><textarea id="ct-${id}" data-ct="${id}" style="min-height:58px;font-family:var(--font-body)">${esc(state.safe.texts[id] || '')}</textarea></div>`).join('');
+  }
+  [...plan.roles.keys(), '__summary'].forEach(id => { const el = document.getElementById('ct-' + id); if (el) el.placeholder = autos.get(id) || ''; });
+  const orient = state.safe.orient, nw = drawSafeNetwork(safe, plan.roles, texts, orient);
+  const scale = Math.min(PAGE[orient].w/nw.width, PAGE[orient].h/nw.height), dispW = state.fit ? nw.width : nw.width*scale;
+  $('#safe-net-wrap').classList.toggle('fit', !!state.fit); $('#safe-net-wrap').classList.toggle('page', !state.fit);
+  $('#safe-net').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" id="safe-net-svg" width="${dispW.toFixed(0)}" height="${(dispW*nw.height/nw.width).toFixed(0)}" viewBox="0 0 ${nw.width.toFixed(1)} ${nw.height.toFixed(1)}" role="img" aria-label="Safe Deadline network diagram"><style>${NET_STYLE}</style><rect width="${nw.width}" height="${nw.height}" fill="#fff"/>${nw.body}</svg>`;
+  $('#safe-net-info').innerHTML = `Sized for a ${orient} Letter page. Box text prints at about <b>${(14.5*0.75*scale).toFixed(1)} pt</b> and callout text at about <b>${((CSIZE[state.safe.csize] || 15)*0.75*scale).toFixed(1)} pt</b>.${state.fit ? '' : ' Shown at its printed size.'}`;
+  $('#safe-gantt-wrap').classList.toggle('fit', !!state.fit); $('#safe-gantt-wrap').classList.toggle('page', !state.fit);
+  $('#safe-gantt').innerHTML = drawSafeGantt(base, safe, plan, texts, state.safe.gorient);
+}
+function renderIdeas(cur, base){
+  const u = unitOf(), have = new Set(state.safe.shifts.map(s => String(s.from).toUpperCase() + '>' + String(s.to).toUpperCase()));
+  const grp = id => id.replace(/\d+$/, '');
+  const list = [];
+  cur.acts.filter(t => t.crit && t.t > 1 + EPS).forEach(t => cur.acts.filter(f => f.slack > EPS).forEach(f => {
+    if (!(f.es < t.ef - EPS && t.es < f.lf - EPS) || have.has(f.id + '>' + t.id)) return;
+    list.push({ f, t, same: grp(f.id) === grp(t.id) && /\d$/.test(f.id), max: Math.min(f.slack, t.t - 1) });
+  }));
+  list.sort((a, b) => (b.same - a.same) || (b.max - a.max) || a.t.es - b.t.es);
+  $('#ideas-body').innerHTML = list.length ? list.slice(0, 15).map(x => `<tr><td><b>${esc(x.f.id)}</b> ${esc(x.f.raw.desc || '')} <span class="sub">(${fmt(x.f.slack)} ${esc(plural(x.f.slack, u))} of slack)</span></td><td><b>${esc(x.t.id)}</b> ${esc(x.t.raw.desc || '')}</td><td>${x.same ? 'Yes' : '–'}</td><td class="o">${fmt(x.max)} ${esc(plural(x.max, u))}</td><td><button type="button" class="btn" data-idea="${esc(x.f.id)}>${esc(x.t.id)}">Add</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="sub">No more pairs pass the timing and slack tests.</td></tr>';
+}
+function wireSafe(){
+  $('#ideas-body').addEventListener('click', e => { const b = e.target.closest('[data-idea]'); if (!b) return; const [from, to] = b.dataset.idea.split('>'); state.safe.shifts.push({ from, to, w: '1' }); buildSafeEditor(); update(); status(`Added ${from} → ${to}. Adjust how much in the shifts table.`); });
+  $('#add-shift').addEventListener('click', () => { state.safe.shifts.push({ from: '', to: '', w: '1' }); buildSafeEditor(); update(); });
+  $('#shift-body').addEventListener('change', e => { const t = e.target, i = t.dataset.si; if (i == null) return; state.safe.shifts[+i][t.dataset.sf] = t.value; update(); });
+  $('#shift-body').addEventListener('input', e => { const t = e.target; if (t.dataset.sf !== 'w') return; state.safe.shifts[+t.dataset.si].w = t.value; update(); });
+  $('#shift-body').addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b) return; state.safe.shifts.splice(+b.dataset.sdel, 1); buildSafeEditor(); update(); });
+  $('#callout-edit').addEventListener('input', e => { const t = e.target; if (!t.dataset.ct) return; state.safe.texts[t.dataset.ct] = t.value; update(); });
+  $('#cbox').addEventListener('input', e => { state.safe.cbox = e.target.value; update(); });
+  $('#ctext').addEventListener('input', e => { state.safe.ctext = e.target.value; update(); });
+  $('#cpreset').addEventListener('change', e => { if (!e.target.value) return; const [bx, tx] = e.target.value.split('|'); state.safe.cbox = bx; state.safe.ctext = tx; buildSafeEditor(); update(); });
+  $('#ccol-reset').addEventListener('click', () => { state.safe.cbox = '#123f91'; state.safe.ctext = '#ffffff'; buildSafeEditor(); update(); });
+  let lastLabel = labelOf();
+  $('#safe-label').addEventListener('input', e => {
+    state.safe.label = e.target.value; const nu = labelOf();
+    if (nu !== lastLabel) {
+      const swap = t => String(t || '').split(lastLabel).join(nu);
+      state.safe.title = swap(state.safe.title); state.safe.gtitle = swap(state.safe.gtitle);
+      Object.keys(state.safe.texts).forEach(k => { state.safe.texts[k] = swap(state.safe.texts[k]); });
+      $('#safe-title').value = state.safe.title; $('#safe-gtitle').value = state.safe.gtitle;
+      document.querySelectorAll('[data-ct]').forEach(el => { el.value = state.safe.texts[el.dataset.ct] || ''; });
+      lastLabel = nu;
+    }
+    update();
+  });
+  ['title', 'gtitle', 'source'].forEach(k => $('#safe-' + k).addEventListener('input', e => { state.safe[k] = e.target.value; update(); }));
+  document.querySelectorAll('[data-sorient]').forEach(b => b.addEventListener('click', () => { state.safe.orient = b.dataset.sorient; buildSafeEditor(); update(); }));
+  document.querySelectorAll('[data-csize]').forEach(b => b.addEventListener('click', () => { state.safe.csize = b.dataset.csize; buildSafeEditor(); update(); }));
+  document.querySelectorAll('[data-sgorient]').forEach(b => b.addEventListener('click', () => { state.safe.gorient = b.dataset.sgorient; buildSafeEditor(); update(); }));
+  $('#pic-safe-net').addEventListener('click', () => copyPicture('safe-net-svg', 'pic-safe-net-out', labelOf() + ' network diagram', 'shortened-schedule-network.png'));
+  $('#pic-safe-gantt').addEventListener('click', () => copyPicture('safe-gantt-svg', 'pic-safe-gantt-out', labelOf() + ' Gantt chart', 'shortened-schedule-gantt.png'));
+}
+
+/* ================= formulas, with examples from the current project ================= */
+function renderFormulas(res){
+  const u = esc(unitOf()), el = $('#formulas-body');
+  const f = (lbl, body) => `<div style="margin-top:10px"><h3>${lbl}</h3><div style="margin-top:2px">${body}</div></div>`;
+  const ex = t => `<div class="sub" style="margin-top:3px">Example from this project: ${t}</div>`;
+  let fwd = '', bwd = '', slk = '', pert = '';
+  if (!res.errors.length && res.acts.length) {
+    const byId = res.byId;
+    const a = res.acts.find(x => x.preds.length > 1) || res.acts.find(x => x.preds.length);
+    if (a) fwd = ex(`<b>${esc(a.id)}</b> comes after ${a.preds.map(p => `${esc(p)} (EF ${fmt(byId.get(p).ef)})`).join(' and ')}, so ES = ${fmt(a.es)}, and EF = ${fmt(a.es)} + ${fmt(a.t)} = ${fmt(a.ef)}.`);
+    const b = res.acts.find(x => x.succs.length > 1) || res.acts.find(x => x.succs.length);
+    if (b) bwd = ex(`<b>${esc(b.id)}</b> comes before ${b.succs.map(s => `${esc(s)} (LS ${fmt(byId.get(s).ls)})`).join(', ')}, so LF = ${fmt(b.lf)}, and LS = ${fmt(b.lf)} − ${fmt(b.t)} = ${fmt(b.ls)}.`);
+    const c = res.acts.find(x => x.slack > EPS);
+    if (c) slk = ex(`<b>${esc(c.id)}</b>: slack = LS ${fmt(c.ls)} − ES ${fmt(c.es)} = ${fmt(c.slack)} ${esc(plural(c.slack, unitOf()))}, so it is not critical. The project takes ${fmt(res.T)} ${u}, the largest EF.`);
+    const d = state.mode === 'pert' ? res.acts.find(x => !x.missing) : null;
+    pert = d ? ex(`<b>${esc(d.id)}</b>: a = ${esc(d.raw.a)}, m = ${esc(d.raw.m)}, b = ${esc(d.raw.b)}, so t = (${esc(d.raw.a)} + 4×${esc(d.raw.m)} + ${esc(d.raw.b)}) / 6 = ${fmt(d.dur)} ${esc(plural(d.dur, unitOf()))}, and σ² = ((${esc(d.raw.b)} − ${esc(d.raw.a)}) / 6)² = ${fmt(d.var)}.`)
+      : `<div class="sub" style="margin-top:3px">Example: a = 2, m = 3, b = 6 gives t = (2 + 12 + 6) / 6 = 3.33. To use it, choose <b>Method → PERT · a, m, b</b> above and enter three times for each activity. Each project keeps its single times separately, so switching back to CPM restores them.</div>`;
+  }
+  el.innerHTML =
+    f('Forward pass (top row of each box)', 'ES = the largest EF of the activities that come right before it (0 if none). EF = ES + t.' + fwd) +
+    f('Backward pass (bottom row)', 'LF = the smallest LS of the activities that come right after it (the project completion time if none). LS = LF − t.' + bwd) +
+    f('Slack and the critical path', 'Slack = LS − ES (the same as LF − EF). Activities with zero slack form the critical path, and the project completion time is the largest EF.' + slk) +
+    f('PERT three-time estimate (class slide 18)', 'When an activity\'s time is uncertain, give three estimates: <b>a</b> = optimistic, <b>m</b> = most likely, <b>b</b> = pessimistic. Assuming a Beta distribution, the expected time is <b>t = (a + 4m + b) / 6</b>. This t is then used in the forward and backward passes, just like a single time.' + pert) +
+    f('Beyond the slide: how sure is the deadline?', 'Each activity\'s variance is σ² = ((b − a) / 6)². Add the variances along the critical path and take the square root to get the project\'s σ. The chance of finishing by a target T is P(Z ≤ (T − expected completion time) / σ), read from a normal table. The page shows this in PERT mode once you enter a Target finish.');
+}
+
 /* ================= wiring ================= */
 function update(){
   const res = compute(); save();
-  fillTable(res); renderSummary(res); renderBanners(res); renderDiagram(res); renderGantt(res);
-  ['pic-net-out', 'pic-gantt-out', 'table-out'].forEach(id => { const el = document.getElementById(id); if (el && !el.hidden && el.dataset.stamp !== 'keep') { el.hidden = true; el.innerHTML = ''; } });
+  fillTable(res); renderSummary(res); renderBanners(res); renderDiagram(res); renderGantt(res); renderSafe(res); renderFormulas(res);
+  ['pic-net-out', 'pic-gantt-out', 'table-out', 'pic-safe-net-out', 'pic-safe-gantt-out'].forEach(id => { const el = document.getElementById(id); if (el && !el.hidden && el.dataset.stamp !== 'keep') { el.hidden = true; el.innerHTML = ''; } });
   schedulePictures();
 }
 function rebuild(){
@@ -1330,7 +1764,7 @@ function rebuild(){
   $('#show').value = String(state.step);
   const press = (attr, val) => document.querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val))));
   press('layout', state.layout); press('orient', state.orient); press('gpage', state.g.page); press('glabels', state.g.labels); press('gbars', state.g.bars);
-  buildTable(); update();
+  buildTable(); buildSafeEditor(); update();
   if (focusId) { const el = document.getElementById(focusId); if (el && el !== document.activeElement) el.focus(); }
 }
 $('#mode-cpm').addEventListener('click', () => { state.mode = 'cpm'; rebuild(); });
@@ -1349,6 +1783,12 @@ document.querySelectorAll('[data-glabels]').forEach(b => b.addEventListener('cli
 document.querySelectorAll('[data-gbars]').forEach(b => b.addEventListener('click', () => { state.g.bars = b.dataset.gbars; rebuild(); }));
 
 $('#proj-select').addEventListener('change', e => openProject(e.target.value));
+$('#proj-name').addEventListener('input', e => {
+  store.projects[store.current].name = e.target.value.trim() || 'Untitled project'; save();
+  const opt = [...$('#proj-select').options].find(o => o.value === store.current);
+  if (opt) opt.textContent = `${store.projects[store.current].name} · ${state.acts.length} activities`;
+  if (pending && !pending.backup) readPaste();
+});
 $('#proj-name').addEventListener('change', e => { const v = e.target.value.trim() || 'Untitled project'; store.projects[store.current].name = v; save(); renderProjects(); status('Project renamed.'); });
 $('#new-proj').addEventListener('click', () => { const nm = createProject('Untitled project', Object.assign(defaults(), { layout: state.layout, orient: state.orient, g: state.g, unit: state.unit })); status(`Started “${nm}”. Paste your table in step 2.`); $('#paste').focus(); });
 $('#case-proj').addEventListener('click', () => {
@@ -1395,6 +1835,8 @@ $('#add').addEventListener('click', () => {
 });
 $('#new-id').addEventListener('keydown', e => { if (e.key === 'Enter') $('#add').click(); });
 
+$('#app-version').textContent = `PERT / CPM Builder · version ${APP_VERSION} (${APP_DATE})`;
+wireSafe();
 renderProjects();
 rebuild();
 setPasteButtons();
