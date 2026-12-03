@@ -346,6 +346,10 @@ code{font-family:var(--font-mono);font-size:13px;background:var(--paper);padding
       <p class="hint" style="margin:0 0 10px">Bars follow the new schedule. Hatched blue is the extra time a donor takes after lending resources, pink is the time a critical activity saves, and the dotted tails are the slack that remains. The Labels, Bars and Background settings from section 4 apply here too.</p>
       <div class="slide slide-scroll" id="safe-gantt-wrap"><div id="safe-gantt"></div></div>
       <div class="pic-out" id="pic-safe-gantt-out" hidden></div>
+      <hr class="sep">
+      <div class="panel-head"><h3>Table of the new schedule</h3><div class="btns"><button type="button" class="btn primary" id="copy-safe-word">Copy as Word table</button><button type="button" class="btn" id="pic-safe-table">Copy as picture</button></div></div>
+      <p class="hint" style="margin:0 0 10px">The CPM analysis table for the new schedule: each activity's time before and after the shifts, ES, EF, LS, LF, slack now and before, and whether it's critical. New times are shaded blue.</p>
+      <div class="pic-out" id="safe-table-out" hidden></div>
     </div>
   </section>
 </div>
@@ -354,7 +358,7 @@ code{font-family:var(--font-mono);font-size:13px;background:var(--paper);padding
 
 <script>
 (function(){
-const APP_VERSION = '2.6', APP_DATE = 'December 2, 2026';
+const APP_VERSION = '2.7', APP_DATE = 'December 2, 2026';
 const EPS = 1e-6;
 const STORE = 'pert-cpm-builder-v4';
 const RED = '#d40000';
@@ -1605,7 +1609,7 @@ function drawSafeGantt(base, res, plan, texts, orient){
     if (major) g += `<text x="${xs(t)}" y="${axY + 10 + cfg.tick}" text-anchor="middle" style="font:${cfg.tick}px Arial,Helvetica,sans-serif;fill:#222">${t}</text>`; }
   let ly = axY + cfg.tick + 30;
   g += `<text x="${plotX + plotW/2}" y="${ly}" text-anchor="middle" style="font:bold ${cfg.f + 0.5}px Arial,Helvetica,sans-serif;fill:#222">Time (in ${esc(u)})</text>`;
-  ly += 22;
+  ly = Math.max(ly + 22, prev + 24);
   const lf = `font:${cfg.f}px Arial,Helvetica,sans-serif;fill:#222`;
   const keys = [
     [`<rect x="0" y="-8" width="24" height="9" fill="${RED}"/>`, 'Critical'],
@@ -1620,6 +1624,50 @@ function drawSafeGantt(base, res, plan, texts, orient){
   if (source) wrapLine(source, cfg.total - 16, cfg.f*0.5).forEach(l => { ly += 16; g += `<text x="8" y="${ly}" style="font:italic ${cfg.f}px Arial,Helvetica,sans-serif;fill:#444">${esc(l)}</text>`; });
   const h = Math.max(ly + 14, prev + 10);
   return `<svg xmlns="http://www.w3.org/2000/svg" id="safe-gantt-svg" width="${cfg.total}" height="${h}" viewBox="0 0 ${cfg.total} ${h}" role="img" aria-label="Safe Deadline Gantt chart"><rect width="${cfg.total}" height="${h}" fill="#fff"/>${g}${cg}</svg>`;
+}
+
+/* ---- the new schedule as a table (like the CPM analysis table, with before-and-after columns) ---- */
+let lastSafe = null;
+function safeTableSvg(base, safe){
+  const u = unitOf();
+  const longest = Math.max(11, ...safe.acts.map(a => (a.raw.desc || '').length));
+  const descW = Math.min(310, Math.max(130, longest*6.9 + 16));
+  const cols = [['Activity', 62, 'c'], ['Description', descW, 'l'], ['Time before', 76, 'c'], ['New time', 70, 'c'], ['Predecessors', 100, 'c'], ['ES', 40, 'c'], ['EF', 40, 'c'], ['LS', 40, 'c'], ['LF', 40, 'c'], ['Slack', 50, 'c'], ['Slack before', 78, 'c'], ['Critical', 62, 'c']];
+  const rowH = 24, headH = 32, pad = 10, W = pad*2 + cols.reduce((s, c) => s + c[1], 0);
+  const xs = []; cols.reduce((x, c) => { xs.push(x); return x + c[1]; }, pad);
+  let y = pad, s = '';
+  cols.forEach((c, j) => { s += `<rect x="${xs[j]}" y="${y}" width="${c[1]}" height="${headH}" fill="#1f5673" stroke="#7f8c99"/><text x="${xs[j] + c[1]/2}" y="${y + 21}" text-anchor="middle" class="th">${esc(c[0])}</text>`; });
+  y += headH;
+  safe.acts.forEach((a, i) => {
+    const b = base.byId.get(a.id), changed = Math.abs(b.t - a.t) > EPS;
+    const vals = [a.id, a.raw.desc || '', fmt(b.t), fmt(a.t), a.preds.join(', ') || '–', fmt(a.es), fmt(a.ef), fmt(a.ls), fmt(a.lf), fmt(a.slack), fmt(b.slack), a.crit ? 'Yes' : 'No'];
+    cols.forEach((c, j) => {
+      const fill = j === 0 ? '#e8e8e8' : (changed && j === 3) ? '#cfdcf3' : (i % 2 ? '#f6f8fa' : '#ffffff');
+      const cls = j === 0 ? 'td b' : j === 11 ? ('td b' + (a.crit ? ' red' : '')) : (changed && j === 3) ? 'td b' : 'td';
+      const tx = c[2] === 'l' ? xs[j] + 7 : xs[j] + c[1]/2;
+      s += `<rect x="${xs[j]}" y="${y}" width="${c[1]}" height="${rowH}" fill="${fill}" stroke="#9aa5b1"/><text x="${tx}" y="${y + 16.5}" text-anchor="${c[2] === 'l' ? 'start' : 'middle'}" class="${cls}">${esc(vals[j])}</text>`;
+    });
+    y += rowH;
+  });
+  y += 22;
+  s += `<text x="${pad}" y="${y}" class="td b">${esc(labelOf())}: ${esc(fmt(safe.T))} ${esc(u)} (PERT/CPM Deadline: ${esc(fmt(base.T))} ${esc(u)}). New times are shaded blue.</text>`;
+  mergePaths(safe.paths).forEach(p => wrapLine('Critical path: Start – ' + p + ' – Finish', W - 2*pad, 7.6).forEach(l => { y += 20; s += `<text x="${pad}" y="${y}" class="td b red">${esc(l)}</text>`; }));
+  const src = state.safe.source.trim();
+  if (src) wrapLine(src, W - 2*pad, 6.4).forEach(l => { y += 18; s += `<text x="${pad}" y="${y}" class="td i">${esc(l)}</text>`; });
+  y += pad + 4;
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="safe-table-svg" width="${W}" height="${y}" viewBox="0 0 ${W} ${y}"><style>.th{font:bold 13px Arial,Helvetica,sans-serif;fill:#fff}.td{font:13px Arial,Helvetica,sans-serif;fill:#111}.b{font-weight:bold}.i{font-style:italic;fill:#444}.red{fill:${RED}}</style><rect width="${W}" height="${y}" fill="#fff"/>${s}</svg>`;
+}
+function safeTableHTML(base, safe){
+  const u = unitOf();
+  const th = t => `<th style="background:#1f5673;color:#ffffff;font-weight:bold;border:1px solid #7f8c99;padding:4px 6px;text-align:center">${esc(t)}</th>`;
+  const td = (t, extra = '') => `<td style="border:1px solid #9aa5b1;padding:3px 6px;text-align:center;${extra}">${esc(t)}</td>`;
+  const head = ['Activity', 'Description', `Time before (${u})`, `New time (${u})`, 'Predecessors', 'ES', 'EF', 'LS', 'LF', 'Slack', 'Slack before', 'Critical'];
+  const rows = safe.acts.map(a => { const b = base.byId.get(a.id), ch = Math.abs(b.t - a.t) > EPS;
+    return `<tr>${td(a.id, 'font-weight:bold;background:#e8e8e8')}${td(a.raw.desc || '', 'text-align:left')}${td(fmt(b.t))}${td(fmt(a.t), ch ? 'background:#cfdcf3;font-weight:bold' : '')}${td(a.preds.join(', ') || '–')}${
+      ['es', 'ef', 'ls', 'lf', 'slack'].map(k => td(fmt(a[k]))).join('')}${td(fmt(b.slack))}${td(a.crit ? 'Yes' : 'No', 'font-weight:bold;' + (a.crit ? 'color:#d40000' : ''))}</tr>`; }).join('');
+  const src = state.safe.source.trim();
+  return `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:10.5pt"><tr>${head.map(th).join('')}</tr>${rows}</table>
+    <p style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><b>${esc(labelOf())}:</b> ${esc(fmt(safe.T))} ${esc(u)} (PERT/CPM Deadline: ${esc(fmt(base.T))} ${esc(u)})<br><b style="color:#d40000">Critical path:</b> <span style="color:#d40000">${esc(mergePaths(safe.paths).map(p => 'Start – ' + p + ' – Finish').join('; '))}</span>${src ? `<br><i>${esc(src)}</i>` : ''}</p>`;
 }
 
 /* ---- the Safe Deadline section on the page ---- */
@@ -1644,6 +1692,7 @@ function buildSafeEditor(){
 function renderSafe(base){
   const out = $('#safe-results'), ban = $('#safe-banners');
   const show = (html, hideResults) => { ban.innerHTML = html; out.hidden = !!hideResults; };
+  lastSafe = null;
   if (base.errors.length || !base.acts.length) return show('<div class="banner info">This section works once the project above can be calculated.</div>', true);
   if (state.mode !== 'cpm') return show('<div class="banner info">Resource shifts use single activity times. Switch <b>Method</b> to CPM at the top to use this section.</div>', true);
   const plan = safePlan(base);
@@ -1675,6 +1724,7 @@ function renderSafe(base){
   $('#safe-net-info').innerHTML = `Sized for a ${orient} Letter page. Box text prints at about <b>${(14.5*0.75*scale).toFixed(1)} pt</b> and callout text at about <b>${((CSIZE[state.safe.csize] || 15)*0.75*scale).toFixed(1)} pt</b>.${state.fit ? '' : ' Shown at its printed size.'}`;
   $('#safe-gantt-wrap').classList.toggle('fit', !!state.fit); $('#safe-gantt-wrap').classList.toggle('page', !state.fit);
   $('#safe-gantt').innerHTML = drawSafeGantt(base, safe, plan, texts, state.safe.gorient);
+  lastSafe = { base, safe };
 }
 function renderIdeas(cur, base){
   const u = unitOf(), have = new Set(state.safe.shifts.map(s => String(s.from).toUpperCase() + '>' + String(s.to).toUpperCase()));
@@ -1716,6 +1766,19 @@ function wireSafe(){
   document.querySelectorAll('[data-sorient]').forEach(b => b.addEventListener('click', () => { state.safe.orient = b.dataset.sorient; buildSafeEditor(); update(); }));
   document.querySelectorAll('[data-csize]').forEach(b => b.addEventListener('click', () => { state.safe.csize = b.dataset.csize; buildSafeEditor(); update(); }));
   document.querySelectorAll('[data-sgorient]').forEach(b => b.addEventListener('click', () => { state.safe.gorient = b.dataset.sgorient; buildSafeEditor(); update(); }));
+  $('#copy-safe-word').addEventListener('click', async () => {
+    if (!lastSafe) { status('Add at least one shift first.'); return; }
+    const html = safeTableHTML(lastSafe.base, lastSafe.safe), out = $('#safe-table-out');
+    const copied = await copyText({ 'text/html': html, 'text/plain': lastSafe.safe.acts.map(a => [a.id, a.raw.desc, fmt(lastSafe.base.byId.get(a.id).t), fmt(a.t), fmt(a.es), fmt(a.ef), fmt(a.ls), fmt(a.lf), fmt(a.slack)].join('\t')).join('\n') });
+    out.hidden = false;
+    out.innerHTML = (copied ? '<span><b>Copied as a Word table.</b> In Word, click where it goes and paste. If nothing pastes, select the table below, copy it and paste.</span>' : '<span><b>Your browser blocked the clipboard.</b> Select the table below, copy it and paste it into Word.</span>') + '<div class="tblprev">' + html + '</div>';
+    status(copied ? 'Copied the new schedule table.' : 'Table ready below. Select it and copy.');
+  });
+  $('#pic-safe-table').addEventListener('click', () => {
+    if (!lastSafe) { status('Add at least one shift first.'); return; }
+    $('#table-svg-holder').innerHTML = safeTableSvg(lastSafe.base, lastSafe.safe);
+    copyPicture('safe-table-svg', 'safe-table-out', 'new schedule table', 'new-schedule-table.png');
+  });
   $('#pic-safe-net').addEventListener('click', () => copyPicture('safe-net-svg', 'pic-safe-net-out', labelOf() + ' network diagram', 'shortened-schedule-network.png'));
   $('#pic-safe-gantt').addEventListener('click', () => copyPicture('safe-gantt-svg', 'pic-safe-gantt-out', labelOf() + ' Gantt chart', 'shortened-schedule-gantt.png'));
 }
@@ -1750,7 +1813,7 @@ function renderFormulas(res){
 function update(){
   const res = compute(); save();
   fillTable(res); renderSummary(res); renderBanners(res); renderDiagram(res); renderGantt(res); renderSafe(res); renderFormulas(res);
-  ['pic-net-out', 'pic-gantt-out', 'table-out', 'pic-safe-net-out', 'pic-safe-gantt-out'].forEach(id => { const el = document.getElementById(id); if (el && !el.hidden && el.dataset.stamp !== 'keep') { el.hidden = true; el.innerHTML = ''; } });
+  ['pic-net-out', 'pic-gantt-out', 'table-out', 'pic-safe-net-out', 'pic-safe-gantt-out', 'safe-table-out'].forEach(id => { const el = document.getElementById(id); if (el && !el.hidden && el.dataset.stamp !== 'keep') { el.hidden = true; el.innerHTML = ''; } });
   schedulePictures();
 }
 function rebuild(){

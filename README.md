@@ -1,6 +1,6 @@
 # PERT / CPM Builder
 
-**Version 2.6** (December 2, 2026). The page shows its version at the bottom.
+**Version 2.7** (December 2, 2026). The page shows its version at the bottom.
 
 A one-file web app for project scheduling. Paste an activity table and it:
 

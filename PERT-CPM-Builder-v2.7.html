@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PERT / CPM Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: tool page, top to bottom in the order you use it: project, paste, results, network, Gantt, slack table. */
+:root{
+  --paper:#eef0f5; --sheet:#ffffff; --ink:#17202a; --muted:#596775; --rule:#d3d8e2;
+  --accent:#5a4fa0; --accent-soft:#ebe8f7; --crit:#c41a12; --crit-soft:#fbe9e7;
+  --warn:#8a5a00; --warn-soft:#fbf1d6; --bad:#b42318; --bad-soft:#fdeceb; --good:#1d6b3a; --good-soft:#e5f4ea;
+  --font-display:"IBM Plex Sans Condensed","Arial Narrow",sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0f1117; --sheet:#171a22; --ink:#e4e7ef; --muted:#959cad; --rule:#2c3140;
+    --accent:#a99ff0; --accent-soft:#25223d; --crit:#f2877d; --crit-soft:#3a1d1a;
+    --warn:#e6b84a; --warn-soft:#33290f; --bad:#f3837a; --bad-soft:#3a1a18; --good:#6fd394; --good-soft:#15301f;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0f1117; --sheet:#171a22; --ink:#e4e7ef; --muted:#959cad; --rule:#2c3140;
+  --accent:#a99ff0; --accent-soft:#25223d; --crit:#f2877d; --crit-soft:#3a1d1a;
+  --warn:#e6b84a; --warn-soft:#33290f; --bad:#f3837a; --bad-soft:#3a1a18; --good:#6fd394; --good-soft:#15301f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--font-body)}
+.wrap{max-width:1320px;margin:0 auto;padding:24px 20px 56px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.wrap > *{min-width:0}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;letter-spacing:.01em}
+h1{font-size:30px;font-weight:700}
+h2{font-size:19px;font-weight:600}
+h3{font-size:15px;font-weight:600}
+.lede{color:var(--muted);margin:4px 0 0;max-width:76ch}
+.panel{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px}
+.panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:12px}
+.controls{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end}
+.field{display:grid;gap:4px}
+.lbl,.field label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--rule);background:var(--sheet);color:var(--ink);font:500 14px var(--font-body);padding:7px 12px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--sheet)}
+input[type="text"],input[type="number"],textarea,select{font:14px var(--font-mono);color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:5px;padding:6px 8px}
+select,input.name{font-family:var(--font-body)}
+textarea{width:100%;min-height:130px;resize:vertical;font-size:13px;line-height:1.45}
+input:focus-visible,button:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:500 14px var(--font-body);border:1px solid var(--rule);background:var(--sheet);color:var(--ink);border-radius:6px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--sheet)}
+.btn.primary:hover{filter:brightness(1.08);color:var(--sheet)}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.danger:hover{filter:brightness(1.08);color:#fff}
+.btn.quiet{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:13px;color:var(--muted);min-height:1.2em;margin:8px 0 0}
+.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0;max-width:110ch}
+.preview{font-size:14px;margin-top:10px;display:grid;gap:6px}
+.preview .ok{color:var(--good)}
+.preview .warnt{color:var(--warn)}
+.sep{border:0;border-top:1px solid var(--rule);margin:14px 0}
+.projrow{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:12px 14px;display:grid;gap:2px;align-content:start}
+.tile.wide{grid-column:span 2}
+@media (max-width:620px){.tile.wide{grid-column:auto}}
+.big{font:600 28px/1.15 var(--font-display);font-variant-numeric:tabular-nums}
+.big small{font:500 14px var(--font-body);color:var(--muted)}
+.sub{font-size:13px;color:var(--muted)}
+.path{font:500 14px/1.7 var(--font-mono);color:var(--crit);overflow-wrap:anywhere}
+.path + .path{border-top:1px dashed var(--rule);padding-top:4px;margin-top:4px}
+
+.banners{display:grid;gap:8px}
+.banner{border-radius:6px;padding:9px 12px;font-size:14px;border:1px solid}
+.banner.info{background:var(--accent-soft);border-color:var(--accent)}
+.banner.good{background:var(--good-soft);border-color:var(--good)}
+.banner.warn{background:var(--warn-soft);border-color:var(--warn)}
+.banner.bad{background:var(--bad-soft);border-color:var(--bad)}
+.banner b{font-weight:600}
+
+/* Class-slide panels stay light so pictures match the slides in any theme */
+.slide{background:#ffffff;border:1px solid var(--rule);border-radius:6px;padding:14px;color:#111;color-scheme:light}
+.slide-scroll{overflow-x:auto}
+.slide-scroll svg{display:block;margin:0 auto}
+.slide.fit svg{width:100%;height:auto;max-height:88vh}
+.slide.page{background:#e6e8ec;padding:22px}
+.slide.page svg{box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
+.diagram-empty{padding:28px;color:#555}
+.fitinfo{font-size:14px;margin:0 0 10px;color:var(--muted)}
+.fitinfo b{color:var(--ink);font-weight:600}
+.pic-out{margin-top:12px;display:grid;gap:8px;font-size:14px;border:1px dashed var(--rule);border-radius:6px;padding:10px}
+.pic-out img{max-width:100%;border:1px solid var(--rule);background:#fff;justify-self:start}
+.pic-out .tblprev{background:#fff;color:#111;padding:10px;border:1px solid var(--rule);overflow-x:auto}
+.pic-out a{color:var(--accent);font-weight:600}
+
+.table-scroll{overflow-x:auto}
+table.acts{border-collapse:collapse;width:100%;font-size:14px}
+.acts th,.acts td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:left;white-space:nowrap}
+.acts th{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;vertical-align:bottom}
+.acts td.o{font-family:var(--font-mono);font-variant-numeric:tabular-nums;text-align:right}
+.acts th.o{text-align:right}
+.acts tbody tr:hover td{background:var(--paper)}
+.acts tr.crit td:first-child{box-shadow:inset 4px 0 0 var(--crit)}
+.acts tr.crit td.o.sl{color:var(--crit);font-weight:600}
+.acts td.match{color:var(--good)}
+.acts td.mismatch{color:var(--bad);font-weight:700}
+.acts td input.id{width:62px;font-weight:600}
+.acts td input.desc{width:290px;font-family:var(--font-body)}
+.acts td input.preds{width:120px}
+.acts td input[type="number"]{width:68px;text-align:right}
+.acts td input.missing{border-color:var(--warn);background:var(--warn-soft)}
+.acts td input.invalid{border-color:var(--bad);background:var(--bad-soft)}
+.pill{display:inline-block;font:600 11px var(--font-body);letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:var(--crit-soft);color:var(--crit)}
+.del{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}
+.del:hover{color:var(--bad);background:var(--bad-soft)}
+.add-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+code{font-family:var(--font-mono);font-size:13px;background:var(--paper);padding:1px 4px;border-radius:3px}
+#table-svg-holder{position:absolute;left:-99999px;top:0;width:1px;height:1px;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PERT / CPM Builder</h1>
+    <p class="lede">Paste an activity table. The page draws the PERT/CPM network in the class-slide format, finds the critical path, and builds the Gantt chart and the slack table, each ready to copy into Word. Your projects save automatically in this browser.</p>
+  </header>
+
+  <section class="panel" aria-label="Project">
+    <h2 style="margin-bottom:12px">1 · Project</h2>
+    <div class="projrow">
+      <div class="field">
+        <label for="proj-select">Your projects</label>
+        <select id="proj-select" style="min-width:240px"></select>
+      </div>
+      <div class="field">
+        <label for="proj-name">Project name</label>
+        <input type="text" class="name" id="proj-name" style="width:260px">
+      </div>
+      <div class="btns">
+        <button type="button" class="btn" id="new-proj">New blank project</button>
+        <button type="button" class="btn" id="case-proj">Open Tastee Snax Exhibit 1</button>
+        <button type="button" class="btn quiet" id="del-proj">Delete this project…</button>
+      </div>
+    </div>
+    <div id="confirm" hidden style="margin-top:12px"></div>
+    <hr class="sep">
+    <div class="controls">
+      <div class="field">
+        <span class="lbl" id="mode-lbl">Method</span>
+        <div class="seg" role="group" aria-labelledby="mode-lbl">
+          <button type="button" id="mode-cpm" aria-pressed="true">CPM · one time</button>
+          <button type="button" id="mode-pert" aria-pressed="false">PERT · a, m, b</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="unit">Time unit</label>
+        <input type="text" id="unit" value="weeks" style="width:96px">
+      </div>
+      <div class="field" id="target-field" hidden>
+        <label for="target">Target finish</label>
+        <input type="number" id="target" step="any" min="0" placeholder="e.g. 52" style="width:110px">
+      </div>
+      <div class="btns">
+        <button type="button" class="btn" id="backup">Copy backup code</button>
+        <button type="button" class="btn quiet" id="clear">Clear all times…</button>
+      </div>
+    </div>
+    <div class="pic-out" id="backup-out" hidden></div>
+    <details id="formulas" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">How the numbers are calculated (formulas)</summary><div id="formulas-body" style="max-width:110ch"></div></details>
+    <p class="status" id="status" role="status"></p>
+  </section>
+
+  <section class="panel" aria-label="Paste an activity table">
+    <h2>2 · Paste your activity table</h2>
+    <p class="hint">In Word, click in your table, select the whole table, copy it, then click in this box and paste. Tables from Excel or Google Sheets work too. The page reads it as soon as you paste and shows what it found. The table needs activity, time and predecessor columns. A description column and a Yes/No critical column are optional, and if there is a critical column the page checks it against the math. To restore a backup, paste the backup code here.</p>
+    <textarea id="paste" spellcheck="false" placeholder="Paste your table here"></textarea>
+    <div class="preview" id="preview" role="status"></div>
+    <div class="btns" style="margin-top:10px">
+      <button type="button" class="btn primary" id="load" disabled>Read pasted table</button>
+      <button type="button" class="btn" id="cancel" disabled>Cancel</button>
+    </div>
+  </section>
+
+  <div class="banners" id="banners"></div>
+  <section class="tiles" id="summary" aria-label="Results summary"></section>
+
+  <section class="panel" aria-label="Network diagram">
+    <div class="panel-head">
+      <h2>3 · Project network (PERT/CPM chart)</h2>
+      <button type="button" class="btn primary" id="pic-net">Copy as picture for Word</button>
+    </div>
+    <div class="controls" style="margin-bottom:12px">
+      <div class="field">
+        <span class="lbl" id="layout-lbl">Layout</span>
+        <div class="seg" role="group" aria-labelledby="layout-lbl">
+          <button type="button" data-layout="wrap" aria-pressed="false">Class style · wrapped rows</button>
+          <button type="button" data-layout="onepage" aria-pressed="false">One page · ProjectLibre style</button>
+          <button type="button" data-layout="wide" aria-pressed="false">One long row · screen only</button>
+        </div>
+      </div>
+      <div class="field" id="orient-field">
+        <span class="lbl" id="orient-lbl">Word page</span>
+        <div class="seg" role="group" aria-labelledby="orient-lbl">
+          <button type="button" data-orient="portrait" aria-pressed="false">Portrait</button>
+          <button type="button" data-orient="landscape" aria-pressed="false">Landscape</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="show">Show</label>
+        <select id="show">
+          <option value="4">Finished chart with critical path</option>
+          <option value="1">Showing work: step 1, network only</option>
+          <option value="2">Showing work: step 2, forward pass</option>
+          <option value="3">Showing work: step 3, backward pass</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="fit"> Enlarge to fit this window</label>
+    </div>
+    <p class="fitinfo" id="fitinfo"></p>
+    <div class="slide slide-scroll" id="diagram-wrap"><div id="diagram"></div></div>
+    <div class="pic-out" id="pic-net-out" hidden></div>
+  </section>
+
+  <section class="panel" aria-label="Gantt chart">
+    <div class="panel-head">
+      <h2>4 · Gantt chart</h2>
+      <button type="button" class="btn primary" id="pic-gantt">Copy as picture for Word</button>
+    </div>
+    <div class="controls" style="margin-bottom:12px">
+      <div class="field">
+        <span class="lbl" id="gpage-lbl">Word page</span>
+        <div class="seg" role="group" aria-labelledby="gpage-lbl">
+          <button type="button" data-gpage="portrait" aria-pressed="false">Portrait</button>
+          <button type="button" data-gpage="landscape" aria-pressed="false">Landscape</button>
+          <button type="button" data-gpage="wide" aria-pressed="false">Screen</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="lbl" id="glab-lbl">Labels</span>
+        <div class="seg" role="group" aria-labelledby="glab-lbl">
+          <button type="button" data-glabels="id" aria-pressed="false">ID only</button>
+          <button type="button" data-glabels="full" aria-pressed="false">ID + description</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="lbl" id="gbar-lbl">Bars</span>
+        <div class="seg" role="group" aria-labelledby="gbar-lbl">
+          <button type="button" data-gbars="solid" aria-pressed="false">Solid bars</button>
+          <button type="button" data-gbars="ibeam" aria-pressed="false">Class-slide lines</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="gbg">Background</label>
+        <select id="gbg">
+          <option value="tan">Tan (class slide)</option>
+          <option value="white">White</option>
+          <option value="gray">Light gray</option>
+          <option value="blue">Light blue</option>
+          <option value="green">Light green</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="gnums"> Show start–finish times</label>
+      <label class="chk"><input type="checkbox" id="gsort"> Sort by start time</label>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Each bar runs from earliest start to earliest finish. Critical activities are red, and the dotted tail is slack: how far an activity can slide without delaying the project.</p>
+    <div class="slide slide-scroll" id="gantt-wrap"><div id="gantt"></div></div>
+    <div class="pic-out" id="pic-gantt-out" hidden></div>
+  </section>
+
+  <section class="panel" aria-label="Activity and slack table">
+    <div class="panel-head">
+      <h2>5 · Activities and slack (CPM analysis)</h2>
+      <div class="btns">
+        <button type="button" class="btn primary" id="copy-word">Copy as Word table</button>
+        <button type="button" class="btn" id="pic-table">Copy as picture</button>
+        <button type="button" class="btn" id="copy-excel">Copy for Excel</button>
+      </div>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Edit any cell to fix a typo or try a what-if. Renaming an activity updates every reference to it. The copies include Activity, Description, Time, Predecessors, ES, EF, LS, LF, Slack and Critical, then the completion time and critical path.</p>
+    <div class="pic-out" id="table-out" hidden></div>
+    <div class="table-scroll"><table class="acts"><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <div class="add-row">
+      <label for="new-id" class="lbl">New activity ID</label>
+      <input type="text" id="new-id" placeholder="e.g. C6" style="width:90px">
+      <button type="button" class="btn" id="add">Add activity</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Safe Deadline">
+    <div class="panel-head">
+      <h2>6 · Shorten the schedule: shift resources from slack</h2>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Move resources from an activity with slack to a critical activity that runs at the same time and needs the same skills. It costs nothing extra: the critical activity gets shorter, and the donor gets longer by the same amount but stays within its slack. Each shift is checked against those rules.</p>
+        <div class="table-scroll"><table class="acts"><thead><tr><th>From (has slack)</th><th>To (critical)</th><th class="o">How much</th><th>Check</th><th></th></tr></thead><tbody id="shift-body"></tbody></table></div>
+    <div class="add-row"><button type="button" class="btn" id="add-shift">Add a shift</button></div>
+    <details id="ideas" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Ideas: which activities could share resources?</summary>
+      <p class="hint">These pairs are worked out from the schedule after the shifts you've already added, so they use the slack that is left. They pass the two tests the page can check: the donor has slack, and both activities can run at the same time. Only the case can tell you whether the same people have the right skills, so read what it says about who does each activity before you use one. Pairs from the same group (the same letter) are listed first, because they are usually the same department.</p>
+      <div class="table-scroll"><table class="acts"><thead><tr><th>From (has slack)</th><th>To (critical)</th><th>Same group</th><th class="o">Up to</th><th></th></tr></thead><tbody id="ideas-body"></tbody></table></div>
+    </details>
+    <div class="banners" id="safe-banners" style="margin-top:12px"></div>
+    <div id="safe-results">
+      <div class="tiles" id="safe-summary" style="margin-top:12px"></div>
+      <hr class="sep">
+      <div class="controls">
+        <div class="field"><label for="safe-label">Name for the new schedule</label><input type="text" class="name" id="safe-label" style="width:200px" placeholder="Safe Deadline"></div>
+        <div class="field"><label for="safe-title">Network title</label><input type="text" class="name" id="safe-title" style="width:340px"></div>
+        <div class="field"><label for="safe-gtitle">Gantt title</label><input type="text" class="name" id="safe-gtitle" style="width:300px"></div>
+        <div class="field"><label for="safe-source">Source line (under both)</label><input type="text" class="name" id="safe-source" style="width:420px" placeholder="Source: …"></div>
+        <div class="field"><span class="lbl" id="csize-lbl">Callout text</span><div class="seg" role="group" aria-labelledby="csize-lbl">
+          <button type="button" data-csize="standard" aria-pressed="false">Standard</button><button type="button" data-csize="large" aria-pressed="true">Large</button><button type="button" data-csize="xlarge" aria-pressed="false">Extra large</button></div></div>
+        <div class="field"><span class="lbl" id="ccol-lbl">Callout colors</span><div class="btns" role="group" aria-labelledby="ccol-lbl">
+          <label class="chk" for="cbox">Box <input type="color" id="cbox" value="#123f91" style="width:38px;height:30px;padding:0;border:1px solid var(--rule);border-radius:4px"></label>
+          <label class="chk" for="ctext">Text <input type="color" id="ctext" value="#ffffff" style="width:38px;height:30px;padding:0;border:1px solid var(--rule);border-radius:4px"></label>
+          <select id="cpreset" aria-label="Color presets"><option value="">Presets…</option><option value="#123f91|#ffffff">Navy, white text</option><option value="#b42318|#ffffff">Red, white text</option><option value="#1d6b3a|#ffffff">Green, white text</option><option value="#3a3f47|#ffffff">Charcoal, white text</option><option value="#fff3b0|#111111">Yellow, black text</option><option value="#dbe8fb|#0b2a66">Light blue, navy text</option></select>
+          <button type="button" class="btn" id="ccol-reset">Reset</button></div></div>
+        <div class="field"><span class="lbl" id="sorient-lbl">Network Word page</span><div class="seg" role="group" aria-labelledby="sorient-lbl">
+          <button type="button" data-sorient="landscape" aria-pressed="true">Landscape</button><button type="button" data-sorient="portrait" aria-pressed="false">Portrait</button></div></div>
+      </div>
+      <h3 style="margin-top:16px">Callout text</h3>
+      <p class="hint" style="margin-top:2px">Each blue box gets the text in gray automatically. Type in a box to use your own wording instead, or clear it to go back to the automatic text.</p>
+      <div id="callout-edit"></div>
+      <hr class="sep">
+      <div class="panel-head"><h3 id="safe-net-h">Network diagram on the new schedule</h3><button type="button" class="btn primary" id="pic-safe-net">Copy as picture for Word</button></div>
+      <p class="fitinfo" id="safe-net-info"></p>
+      <div class="slide slide-scroll" id="safe-net-wrap"><div id="safe-net"></div></div>
+      <div class="pic-out" id="pic-safe-net-out" hidden></div>
+      <hr class="sep">
+      <div class="panel-head"><h3 id="safe-gantt-h">Gantt chart on the new schedule</h3><button type="button" class="btn primary" id="pic-safe-gantt">Copy as picture for Word</button></div>
+      <div class="controls" style="margin-bottom:10px"><div class="field"><span class="lbl" id="sgorient-lbl">Gantt Word page</span><div class="seg" role="group" aria-labelledby="sgorient-lbl">
+        <button type="button" data-sgorient="portrait" aria-pressed="true">Portrait</button><button type="button" data-sgorient="landscape" aria-pressed="false">Landscape</button></div></div></div>
+      <p class="hint" style="margin:0 0 10px">Bars follow the new schedule. Hatched blue is the extra time a donor takes after lending resources, pink is the time a critical activity saves, and the dotted tails are the slack that remains. The Labels, Bars and Background settings from section 4 apply here too.</p>
+      <div class="slide slide-scroll" id="safe-gantt-wrap"><div id="safe-gantt"></div></div>
+      <div class="pic-out" id="pic-safe-gantt-out" hidden></div>
+      <hr class="sep">
+      <div class="panel-head"><h3>Table of the new schedule</h3><div class="btns"><button type="button" class="btn primary" id="copy-safe-word">Copy as Word table</button><button type="button" class="btn" id="pic-safe-table">Copy as picture</button></div></div>
+      <p class="hint" style="margin:0 0 10px">The CPM analysis table for the new schedule: each activity's time before and after the shifts, ES, EF, LS, LF, slack now and before, and whether it's critical. New times are shaded blue.</p>
+      <div class="pic-out" id="safe-table-out" hidden></div>
+    </div>
+  </section>
+</div>
+<footer class="wrap" style="padding-top:0"><p class="sub" id="app-version"></p></footer>
+<div id="table-svg-holder" aria-hidden="true"></div>
+
+<script>
+(function(){
+const APP_VERSION = '2.7', APP_DATE = 'December 2, 2026';
+const EPS = 1e-6;
+const STORE = 'pert-cpm-builder-v4';
+const RED = '#d40000';
+const CASE = [
+  ['A1','Begin product development',2,'',1], ['A2','Complete product development',5,'A1, B1',0],
+  ['A3','Develop special-equipment list',5,'A2',3], ['A4','Prepare manufacturing specifications',6,'A3, B6',0],
+  ['A5','Produce for test market',4,'A4',0], ['A6','Order special equipment',1,'A4, B11',0],
+  ['A7','Receive and install special equipment',6,'A6',0], ['A8','Produce product',6,'A7',0],
+  ['B1','Perform focus group',3,'',0], ['B2','Develop and test packaging and product names',10,'B1',3],
+  ['B3','Legal approval',10,'B2',3], ['B4','Locate people for taste test',3,'B1',2],
+  ['B5','Perform taste test',4,'A2, B4',0], ['B6','Review results and choose products',4,'B5',0],
+  ['B7','Perform pricing/volume analysis',7,'',15], ['B8','Plan test-market strategy',4,'B7, C4, C5',3],
+  ['B9','Run test market',8,'A5, B3, B8',0], ['B10','Perform awareness study',4,'B9',6],
+  ['B11','Evaluate test-market results financially',5,'B9',0], ['B12','Develop national marketing plan',8,'B10, B11',5],
+  ['C1','Develop objectives and strategy',5,'B1',4], ['C2','Develop promotional tactics',4,'C1',4],
+  ['C3','Meet with advertising agency',1,'C1',8], ['C4','Develop TV story boards',5,'B2, C3',4],
+  ['C5','Print promotion materials',6,'B2, C2',3]
+];
+const blankAct = id => ({ id, desc:'', preds:'', d:'', a:'', m:'', b:'', given:'', gcrit:'' });
+const defaults = () => ({ mode:'cpm', unit:'weeks', target:'', step:4, fit:false, layout:'wrap', orient:'portrait',
+  g:{ page:'portrait', labels:'id', bars:'solid', bg:'tan', nums:false, sort:false }, acts:[],
+  safe:{ shifts:[], texts:{}, title:'Safe Deadline PERT/CPM Network Diagram', gtitle:'Safe Deadline Gantt Chart', source:'', orient:'landscape', gorient:'portrait', csize:'large', label:'Safe Deadline', cbox:'#123f91', ctext:'#ffffff' } });
+const caseActs = () => CASE.map(([id,desc,d,preds,g]) => Object.assign(blankAct(id), { desc, preds, d:String(d), given:String(g) }));
+const normalize = st => { const s = Object.assign(defaults(), st || {}); s.g = Object.assign(defaults().g, (st && st.g) || {}); s.safe = Object.assign(defaults().safe, (st && st.safe) || {}); s.safe.shifts = Array.isArray(s.safe.shifts) ? s.safe.shifts : []; s.safe.texts = s.safe.texts || {}; s.acts = (s.acts || []).map(a => Object.assign(blankAct(''), a)); return s; };
+const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* ================= projects (saved in this browser) ================= */
+let store = null;
+try { store = JSON.parse(localStorage.getItem(STORE)); } catch(e) {}
+if (!store || !store.projects || !Object.keys(store.projects).length) {
+  store = { current: null, projects: {} };
+  let old = null;
+  try { old = JSON.parse(localStorage.getItem('pert-cpm-builder-v3')); } catch(e) {}
+  const add = (name, st) => { const id = newPid(); store.projects[id] = { name, updated: Date.now(), state: normalize(st) }; return id; };
+  if (old && Array.isArray(old.acts) && old.acts.length) store.current = add('My project', old);
+  else store.current = add('Tastee Snax Exhibit 1', Object.assign(defaults(), { acts: caseActs() }));
+}
+if (!store.projects[store.current]) store.current = Object.keys(store.projects)[0];
+let state = normalize(store.projects[store.current].state);
+const save = () => {
+  const p = store.projects[store.current]; if (!p) return;
+  p.state = state; p.updated = Date.now();
+  try { localStorage.setItem(STORE, JSON.stringify(store)); } catch(e) {}
+};
+const uniqueName = base => { const names = new Set(Object.values(store.projects).map(p => p.name)); if (!names.has(base)) return base; let k = 2; while (names.has(`${base} (${k})`)) k++; return `${base} (${k})`; };
+function openProject(pid){ save(); store.current = pid; state = normalize(store.projects[pid].state); save(); renderProjects(); rebuild(); }
+function createProject(name, st){
+  save();
+  const pid = newPid();
+  store.projects[pid] = { name: uniqueName(name), updated: Date.now(), state: normalize(st) };
+  store.current = pid; state = store.projects[pid].state; save(); renderProjects(); rebuild();
+  return store.projects[pid].name;
+}
+function renderProjects(){
+  const sel = $('#proj-select');
+  const list = Object.entries(store.projects).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  sel.innerHTML = list.map(([id, p]) => `<option value="${id}"${id === store.current ? ' selected' : ''}>${esc(p.name)} · ${p.state.acts.length} activities</option>`).join('');
+  $('#proj-name').value = store.projects[store.current].name;
+}
+function askConfirm(html, okLabel, onOk){
+  const box = $('#confirm'); box.hidden = false;
+  box.innerHTML = `<div class="banner bad">${html}<div class="btns" style="margin-top:8px"><button type="button" class="btn danger" id="c-ok">${esc(okLabel)}</button><button type="button" class="btn" id="c-no">Cancel</button></div></div>`;
+  $('#c-ok').onclick = () => { box.hidden = true; box.innerHTML = ''; onOk(); };
+  $('#c-no').onclick = () => { box.hidden = true; box.innerHTML = ''; };
+  $('#c-no').focus();
+}
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => (v === '' || v == null) ? NaN : Number(v);
+const fmt = x => isFinite(x) ? String(Math.round(x*100)/100) : '–';
+const parsePreds = s => [...new Set(String(s||'').toUpperCase().split(/[\s,;&]+/).filter(t => t && !/^(NONE|-+|—|–|N\/?A|AND)$/.test(t)))];
+const unitWord = () => esc(state.unit || 'time');
+function status(msg){ $('#status').textContent = msg; clearTimeout(status.t); status.t = setTimeout(() => { $('#status').textContent = ''; }, 6000); }
+let downloadsNS = null;
+try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { downloadsNS = d; }).catch(() => {}); } catch (e) {}
+// One Save button everywhere: claude.ai's file saving when the page runs there, a normal browser download anywhere else.
+function offerSave(filename, data){
+  if (downloadsNS) {
+    downloadsNS.save({ filename, data }).then(() => status(`Saved ${filename}.`)).catch(e => status(e && e.code === 'declined' ? 'Save cancelled.' : 'Saving files is not available here. Right-click the picture to save it instead.'));
+    return;
+  }
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: /\.csv$/i.test(filename) ? 'text/csv;charset=utf-8' : 'application/octet-stream' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    status(`Saved ${filename} to your downloads folder.`);
+  } catch (e) { status('Your browser blocked the download. Right-click the picture to save it instead.'); }
+}
+
+/* ================= calculation ================= */
+function compute(over){
+  const acts = state.acts.map((r,i) => ({ i, id:String(r.id).trim().toUpperCase(), preds:parsePreds(r.preds), raw:r }));
+  const errors = [], byId = new Map();
+  acts.forEach(a => {
+    if (!a.id) { errors.push(`Row ${a.i+1} has no activity ID.`); return; }
+    if (byId.has(a.id)) errors.push(`Activity ID ${a.id} is used twice. Give each activity its own ID.`);
+    else byId.set(a.id, a);
+  });
+  acts.forEach(a => a.preds.forEach(p => {
+    if (p === a.id) errors.push(`${a.id} lists itself as a predecessor.`);
+    else if (!byId.has(p)) errors.push(`${a.id || 'Row '+(a.i+1)} lists ${p} as a predecessor, but there is no activity ${p}.`);
+  }));
+  if (errors.length) return { errors, acts, byId };
+  acts.forEach(a => {
+    const r = a.raw;
+    if (state.mode === 'cpm') { const d = num(r.d); a.missing = !isFinite(d); a.dur = d; a.var = 0; a.invalid = !a.missing && d < 0; }
+    else {
+      const A = num(r.a), M = num(r.m), B = num(r.b);
+      a.missing = !(isFinite(A) && isFinite(M) && isFinite(B));
+      a.dur = a.missing ? NaN : (A + 4*M + B) / 6;
+      a.var = a.missing ? 0 : ((B - A) / 6) ** 2;
+      a.invalid = !a.missing && (A < 0 || !(A <= M && M <= B));
+    }
+    a.t = a.missing ? 0 : Math.max(0, a.dur);
+    if (over && over.has(a.id)) { a.t = Math.max(0, over.get(a.id)); a.dur = a.t; }
+    a.succs = [];
+  });
+  acts.forEach(a => a.preds.forEach(p => byId.get(p).succs.push(a.id)));
+  const indeg = new Map(acts.map(a => [a.id, a.preds.length]));
+  const queue = acts.filter(a => !a.preds.length).map(a => a.id), order = [];
+  while (queue.length) {
+    const id = queue.shift(); order.push(id);
+    byId.get(id).succs.forEach(s => { indeg.set(s, indeg.get(s)-1); if (indeg.get(s) === 0) queue.push(s); });
+  }
+  if (order.length < acts.length) {
+    const stuck = acts.filter(a => !order.includes(a.id)).map(a => a.id);
+    errors.push(`There is a loop among ${stuck.join(', ')}: following the predecessors leads back to where it started. Remove one of those links.`);
+    return { errors, acts, byId };
+  }
+  order.forEach(id => { const a = byId.get(id); a.es = a.preds.length ? Math.max(...a.preds.map(p => byId.get(p).ef)) : 0; a.ef = a.es + a.t; });
+  const T = acts.length ? Math.max(...acts.map(a => a.ef)) : 0;
+  [...order].reverse().forEach(id => {
+    const a = byId.get(id);
+    a.lf = a.succs.length ? Math.min(...a.succs.map(s => byId.get(s).ls)) : T;
+    a.ls = a.lf - a.t; a.slack = a.ls - a.es;
+    a.free = (a.succs.length ? Math.min(...a.succs.map(s => byId.get(s).es)) : T) - a.ef;
+    a.crit = Math.abs(a.slack) < EPS;
+    const g = num(a.raw.given); a.hasGiven = isFinite(g); a.match = a.hasGiven && Math.abs(g - a.slack) < EPS;
+    const gc = String(a.raw.gcrit || '').trim().toLowerCase();
+    a.hasGcrit = /^(y|yes|n|no|true|false|x|critical)$/.test(gc);
+    a.gcritYes = /^(y|yes|true|x|critical)$/.test(gc);
+    a.gcritMatch = a.hasGcrit && a.gcritYes === a.crit;
+  });
+  const critEdge = (u, v) => u.crit && v.crit && Math.abs(u.ef - v.es) < EPS;
+  const paths = [];
+  const dfs = (a, path) => {
+    if (paths.length >= 12) return;
+    const next = a.succs.map(s => byId.get(s)).filter(v => critEdge(a, v));
+    if (!next.length) { if (Math.abs(a.ef - T) < EPS) paths.push(path.slice()); return; }
+    next.forEach(v => { path.push(v.id); dfs(v, path); path.pop(); });
+  };
+  acts.filter(a => a.crit && a.es < EPS && !a.preds.some(p => critEdge(byId.get(p), a))).forEach(a => dfs(a, [a.id]));
+  let sigma = 0;
+  paths.forEach(p => { const s = Math.sqrt(p.reduce((t, id) => t + byId.get(id).var, 0)); if (s > sigma) sigma = s; });
+  return { errors, acts, byId, order, T, paths, sigma, critEdge };
+}
+function erf(x){ const s = Math.sign(x); x = Math.abs(x); const t = 1/(1+0.3275911*x);
+  return s*(1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t*Math.exp(-x*x)); }
+const phi = z => 0.5*(1 + erf(z/Math.SQRT2));
+
+/* ================= paste import ================= */
+const NONE_RE = /^(none|-+|—|–|n\/?a|start)$/i;
+const ID_RE = /^[A-Za-z]{1,3}\d{0,3}$/;
+const NUM_RE = /^\d+(?:\.\d+)?$/;
+const UNIT_RE = /^(weeks?|wks?\.?|w|days?|d|hours?|hrs?|h|months?|mos?)$/i;
+const HEAD_RE = /^(activity|activities|act\.?|task|id|code|no\.?|description|desc\.?|name|time|weeks?|days?|hours?|months?|duration|dur\.?|length|required time|completion time|immediate predecessors?|predecessors?|preds?\.?|depends on|critical\??|slack|slack time|float|optimistic|most likely|pessimistic|es|ef|ls|lf)\b/i;
+const cleanTok = t => t.replace(/^[,;(\[]+|[,;.)\]:]+$/g, '');
+function numIn(s){ const m = String(s).trim().match(/^(\d+(?:\.\d+)?)\s*([A-Za-z.]*)$/); return m && (!m[2] || UNIT_RE.test(m[2])) ? m[1] : null; }
+function predCell(s, ids){
+  const t = String(s).trim(); if (!t) return null;
+  if (NONE_RE.test(t)) return '';
+  const ps = t.split(/\s*(?:,|;|&|\band\b|\s)\s*/i).map(cleanTok).filter(Boolean);
+  return ps.length && ps.every(p => ids.has(p.toUpperCase())) ? ps.map(p => p.toUpperCase()).join(', ') : null;
+}
+function cellsPerLineToTSV(text){
+  if (/[\t|]/.test(text)) return null;
+  const norm = text.replace(/ /g, ' ').replace(/\r/g, '').replace(/^\s*\n/, '').replace(/\s+$/, '');
+  const attempt = cells => {
+    const isHead = c => c && !/\d/.test(c) && c.length < 40 && HEAD_RE.test(c);
+    let k = 0; while (k < cells.length && isHead(cells[k])) k++;
+    if (k < 3) return null;
+    const body = cells.slice(k);
+    if (!body.length || body.length % k !== 0 || !ID_RE.test(cleanTok(body[0]))) return null;
+    const rows = [cells.slice(0, k)]; for (let i = 0; i < body.length; i += k) rows.push(body.slice(i, i + k));
+    return rows.map(r => r.join('\t')).join('\n');
+  };
+  return attempt(norm.split(/\n[ \t]*\n/).map(c => c.trim())) || attempt(norm.split('\n').map(c => c.trim()).filter(Boolean));
+}
+function htmlTableToTSV(html){
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const rows = [...doc.querySelectorAll('tr')].map(tr => [...tr.querySelectorAll('th,td')].map(c => c.textContent.replace(/\s+/g, ' ').trim()));
+    const keep = rows.filter(r => r.some(c => c));
+    return keep.length ? keep.map(r => r.join('\t')).join('\n') : null;
+  } catch (e) { return null; }
+}
+function parsePasted(text){
+  text = cellsPerLineToTSV(text) || text;
+  const raw = text.replace(/ /g, ' ').split(/\r?\n/).filter(l => l.trim());
+  const skipped = [], out = [];
+  let unit = /week|wk/i.test(text) ? 'weeks' : /\bdays?\b/i.test(text) ? 'days' : /month/i.test(text) ? 'months' : /hour/i.test(text) ? 'hours' : null;
+  const tabbed = raw.some(l => l.includes('\t')) || raw.some(l => l.includes('|'));
+  const cellsOf = l => (l.includes('\t') ? l.split('\t') : l.includes('|') ? l.split('|') : [l]).map(c => c.trim());
+  let map = null, start = 0;
+  if (tabbed) {
+    for (let k = 0; k < Math.min(raw.length, 3); k++) {
+      const cs = cellsOf(raw[k]).map(c => c.toLowerCase());
+      if (cs.some(c => /pred|depend/.test(c)) && cs.some(c => /time|dur|week|day|month|hour|length|^t$|optim|most/.test(c))) {
+        map = {};
+        const used = () => Object.values(map);
+        const take = (key, re) => { const j = cs.findIndex((c, idx) => re.test(c) && !used().includes(idx)); if (j >= 0) map[key] = j; };
+        take('pred', /pred|depend/); take('slack', /slack|float/); take('crit', /crit/);
+        take('a', /optim|^a$/); take('m', /most|likely|^m$/); take('b', /pessim|^b$/);
+        take('d', /time|dur|length|week|day|month|hour|^t$/);
+        take('desc', /desc|name|task/); take('id', /activit|^act\.?$|^id$|code|step|^#$|^no\.?$/);
+        if (map.id == null) { const j = cs.findIndex((c, idx) => !used().includes(idx)); if (j >= 0) map.id = j; }
+        start = k + 1; break;
+      }
+    }
+  }
+  let prefix = '';
+  const rows = [];
+  raw.slice(start).forEach(line => {
+    const sec = line.match(/^\s*([A-Za-z])[.)]\s+[A-Za-z][^\d]*$/);
+    if (sec && !map) { prefix = sec[1].toUpperCase(); return; }
+    const item = line.match(/^\s*(\d{1,3})[.)]\s+(.*)$/);
+    if (item && prefix && !map) { rows.push({ line, id: prefix + item[1], rest: item[2] }); return; }
+    if (map) { const cs = cellsOf(line); const id = cleanTok(cs[map.id] || ''); if (ID_RE.test(id)) rows.push({ line, id: id.toUpperCase(), cells: cs }); else skipped.push(line); return; }
+    if (tabbed && /[\t|]/.test(line)) { const cs = cellsOf(line); const id = cleanTok(cs[0] || ''); if (ID_RE.test(id)) rows.push({ line, id: id.toUpperCase(), cells: cs.slice(1) }); else skipped.push(line); return; }
+    const toks = line.trim().split(/\s+/); const id = cleanTok(toks[0]);
+    if (ID_RE.test(id) && toks.length > 1) rows.push({ line, id: id.toUpperCase(), rest: toks.slice(1).join(' ') }); else skipped.push(line);
+  });
+  const ids = new Set(rows.map(r => r.id));
+  rows.forEach(r => {
+    const act = blankAct(r.id);
+    if (map && r.cells) {
+      const c = k => map[k] != null ? (r.cells[map[k]] || '').trim() : '';
+      act.desc = c('desc'); act.d = numIn(c('d')) || ''; act.a = numIn(c('a')) || ''; act.m = numIn(c('m')) || ''; act.b = numIn(c('b')) || '';
+      act.given = numIn(c('slack')) || ''; act.gcrit = c('crit');
+      const p = predCell(c('pred'), ids); act.preds = p == null ? c('pred') : p;
+    } else if (r.cells) {
+      const cs = r.cells; let dIdx = -1, pIdx = -1;
+      cs.forEach((c, j) => { if (dIdx < 0 && numIn(c) != null) dIdx = j; });
+      cs.forEach((c, j) => { if (pIdx < 0 && j !== dIdx && predCell(c, ids) != null) pIdx = j; });
+      if (dIdx >= 0) act.d = numIn(cs[dIdx]);
+      if (pIdx >= 0) act.preds = predCell(cs[pIdx], ids);
+      const after = cs.slice(Math.max(dIdx, pIdx) + 1).map(numIn).find(v => v != null);
+      if (after != null && dIdx >= 0 && pIdx >= 0) act.given = after;
+      act.desc = cs.filter((c, j) => j !== dIdx && j !== pIdx && numIn(c) == null && !/^(yes|no)$/i.test(c)).sort((x, y) => y.length - x.length)[0] || '';
+      const yn = cs.find(c => /^(yes|no)$/i.test(c)); if (yn) act.gcrit = yn;
+    } else {
+      const toks = r.rest.trim().replace(/\s*,\s*/g, ', ').split(/\s+/);
+      let k = toks.findIndex(t => NUM_RE.test(cleanTok(t)));
+      if (k < 0) { skipped.push(r.line); return; }
+      let descToks = toks.slice(0, k), before = [];
+      while (descToks.length > 1) {
+        const t = cleanTok(descToks[descToks.length - 1]);
+        if (NONE_RE.test(t) || ids.has(t.toUpperCase())) before.unshift(descToks.pop()); else break;
+      }
+      act.d = cleanTok(toks[k]); k++;
+      if (toks[k] && UNIT_RE.test(cleanTok(toks[k]))) k++;
+      const after = [];
+      while (k < toks.length) {
+        const t = cleanTok(toks[k]);
+        if (t && (NONE_RE.test(t) || ids.has(t.toUpperCase()) || /^and$/i.test(t))) { after.push(t); k++; } else break;
+      }
+      if (k < toks.length && NUM_RE.test(cleanTok(toks[k]))) act.given = cleanTok(toks[k]);
+      else if (k < toks.length && /^(yes|no)$/i.test(toks[k])) act.gcrit = toks[k];
+      act.preds = predCell((after.length ? after : before).join(' '), ids) || '';
+      act.desc = descToks.join(' ');
+    }
+    out.push(act);
+  });
+  const pert = out.some(a => a.a && a.m && a.b) && !out.some(a => a.d);
+  return { acts: out, skipped, unit, pert };
+}
+let pending = null;
+function setPasteButtons(){ $('#load').disabled = !pending; $('#cancel').disabled = !$('#paste').value.trim(); }
+function readPaste(){
+  const text = $('#paste').value, pv = $('#preview');
+  pending = null;
+  if (!text.trim()) { pv.innerHTML = ''; setPasteButtons(); return; }
+  if (/^\s*\{/.test(text)) {
+    try {
+      const obj = JSON.parse(text), st = obj && obj.state;
+      if (obj.app !== 'pert-cpm-builder' || !st || !Array.isArray(st.acts)) throw new Error('not a backup');
+      pending = { backup: st, name: obj.name || 'Restored project' };
+      pv.innerHTML = `<span class="ok"><b>Backup code found:</b> “${esc(pending.name)}”, ${st.acts.length} activities. Press <b>Read pasted table</b> to restore it as a project.</span>`;
+    } catch (e) { pv.innerHTML = '<span class="warnt">That looks like a backup code, but it is incomplete. Copy the whole code, from the first { to the last }.</span>'; }
+    setPasteButtons(); return;
+  }
+  const parsed = parsePasted(text), n = parsed.acts.length;
+  if (!n) { pv.innerHTML = '<span class="warnt">No activities found yet. Each row should start with an activity ID such as A1, then have a time and the predecessors.</span>'; setPasteButtons(); return; }
+  pending = parsed;
+  const noTime = parsed.acts.filter(a => !(a.d || (a.a && a.m && a.b))).map(a => a.id);
+  const cur = store.projects[store.current];
+  const lines = [`<span class="ok"><b>Found ${n} activities:</b> ${parsed.acts.map(a => esc(a.id) + (a.preds ? ' ← ' + esc(a.preds) : '')).join(' · ')}</span>`];
+  if (noTime.length) lines.push(`<span class="warnt">No time found for ${noTime.map(esc).join(', ')}. You can type it into the table afterward.</span>`);
+  if (parsed.skipped.length) lines.push(`<span class="sub">Left out ${parsed.skipped.length} line${parsed.skipped.length > 1 ? 's' : ''} that ${parsed.skipped.length > 1 ? 'aren\'t activities' : 'isn\'t an activity'} (titles and totals are fine to leave out): ${parsed.skipped.slice(0, 3).map(l => '“' + esc(l.trim().slice(0, 40)) + '”').join(', ')}${parsed.skipped.length > 3 ? ' …' : ''}</span>`);
+  lines.push(state.acts.length
+    ? `<span>It will open as a new project. “${esc(cur.name)}” stays saved in your projects list.</span>`
+    : `<span>It will go into the current empty project, “${esc(cur.name)}”. You can rename it under Project before or after loading.</span>`);
+  pv.innerHTML = lines.join('');
+  setPasteButtons();
+}
+$('#paste').addEventListener('paste', e => {
+  const html = e.clipboardData && e.clipboardData.getData('text/html');
+  if (html && /<table/i.test(html)) {
+    const tsv = htmlTableToTSV(html);
+    if (tsv) { e.preventDefault(); $('#paste').value = tsv; readPaste(); return; }
+  }
+  setTimeout(readPaste, 0);
+});
+let pasteTimer = null;
+$('#paste').addEventListener('input', () => { clearTimeout(pasteTimer); pasteTimer = setTimeout(readPaste, 250); });
+$('#cancel').addEventListener('click', () => { $('#paste').value = ''; pending = null; $('#preview').innerHTML = ''; setPasteButtons(); });
+$('#load').addEventListener('click', () => {
+  if (!pending) return;
+  let msg;
+  if (pending.backup) { const nm = createProject(pending.name, pending.backup); msg = `Restored “${nm}”.`; }
+  else {
+    const st = Object.assign(normalize(state.acts.length ? Object.assign(defaults(), { layout: state.layout, orient: state.orient, g: state.g }) : state), { acts: pending.acts, mode: pending.pert ? 'pert' : 'cpm' });
+    if (pending.unit) st.unit = pending.unit;
+    if (state.acts.length) { const nm = createProject('Pasted table ' + new Date().toLocaleDateString(), st); msg = `Opened as a new project, “${nm}”. Rename it under Project.`; }
+    else { state = st; save(); renderProjects(); rebuild(); msg = 'Loaded into this project.'; }
+  }
+  $('#paste').value = ''; pending = null; $('#preview').innerHTML = ''; setPasteButtons();
+  status(msg + ' Check the predecessors in the table at the bottom.');
+});
+
+/* ================= table ================= */
+function buildTable(){
+  const pert = state.mode === 'pert';
+  const anyGiven = state.acts.some(r => String(r.given ?? '').trim() !== '');
+  const anyGcrit = state.acts.some(r => String(r.gcrit ?? '').trim() !== '');
+  $('#thead').innerHTML = `<tr><th>Activity</th><th>Description</th><th>Predecessors</th>${
+    pert ? `<th class="o">a</th><th class="o">m</th><th class="o">b</th><th class="o">tₑ</th><th class="o">σ²</th>` : `<th class="o">Time<br>(${unitWord()})</th>`
+  }<th class="o">ES</th><th class="o">EF</th><th class="o">LS</th><th class="o">LF</th><th class="o">Slack</th>${anyGiven ? '<th class="o">Given<br>slack</th>' : ''}<th class="o">Free<br>slack</th><th>Critical</th>${anyGcrit ? '<th>Your<br>table said</th>' : ''}<th></th></tr>`;
+  $('#tbody').innerHTML = state.acts.map((r, i) => {
+    const durCells = pert
+      ? ['a','m','b'].map(f => `<td><input type="number" step="any" min="0" id="in-${i}-${f}" data-i="${i}" data-f="${f}" value="${esc(r[f])}" aria-label="${esc(r.id)} ${f}"></td>`).join('') + `<td class="o" id="o-${i}-te"></td><td class="o" id="o-${i}-var"></td>`
+      : `<td><input type="number" step="any" min="0" id="in-${i}-d" data-i="${i}" data-f="d" value="${esc(r.d)}" aria-label="${esc(r.id)} time"></td>`;
+    return `<tr id="r-${i}">
+      <td><input type="text" class="id" id="in-${i}-id" data-i="${i}" data-f="id" value="${esc(r.id)}" aria-label="Activity ID"></td>
+      <td><input type="text" class="desc" id="in-${i}-desc" data-i="${i}" data-f="desc" value="${esc(r.desc)}" placeholder="optional" aria-label="${esc(r.id)} description"></td>
+      <td><input type="text" class="preds" id="in-${i}-preds" data-i="${i}" data-f="preds" value="${esc(r.preds)}" placeholder="None" aria-label="${esc(r.id)} predecessors"></td>
+      ${durCells}
+      <td class="o" id="o-${i}-es"></td><td class="o" id="o-${i}-ef"></td><td class="o" id="o-${i}-ls"></td><td class="o" id="o-${i}-lf"></td>
+      <td class="o sl" id="o-${i}-slack"></td>${anyGiven ? `<td class="o" id="o-${i}-given"></td>` : ''}<td class="o" id="o-${i}-free"></td>
+      <td id="o-${i}-pill"></td>${anyGcrit ? `<td id="o-${i}-gcrit"></td>` : ''}
+      <td><button type="button" class="del" data-del="${i}" aria-label="Delete ${esc(r.id)}" title="Delete ${esc(r.id)}">×</button></td>
+    </tr>`;
+  }).join('');
+}
+function fillTable(res){
+  const ok = !res.errors.length;
+  res.acts.forEach(a => {
+    const i = a.i, el = k => document.getElementById(`o-${i}-${k}`), set = (k, v) => { const e = el(k); if (e) e.textContent = v; };
+    ['es','ef','ls','lf','slack','free'].forEach(k => set(k, ok ? fmt(a[k]) : '–'));
+    set('te', ok && !a.missing ? fmt(a.dur) : '–'); set('var', ok && !a.missing ? fmt(a.var) : '–');
+    const g = el('given');
+    if (g) { g.textContent = a.raw.given ?? ''; g.className = 'o' + (ok && a.hasGiven ? (a.match ? ' match' : ' mismatch') : ''); }
+    const gc = el('gcrit');
+    if (gc) { gc.textContent = a.raw.gcrit || ''; gc.className = ok && a.hasGcrit ? (a.gcritMatch ? 'match' : 'mismatch') : ''; gc.title = ok && a.hasGcrit && !a.gcritMatch ? `The math says ${a.crit ? 'Yes (zero slack)' : 'No (slack ' + fmt(a.slack) + ')'}` : ''; }
+    document.getElementById(`r-${i}`)?.classList.toggle('crit', ok && a.crit);
+    const pill = el('pill'); if (pill) pill.innerHTML = ok ? (a.crit ? '<span class="pill">Yes</span>' : '<span class="sub">No</span>') : '';
+    (state.mode === 'pert' ? ['a','m','b'] : ['d']).forEach(f => {
+      const inp = document.getElementById(`in-${i}-${f}`); if (!inp) return;
+      inp.classList.toggle('missing', ok && inp.value === '');
+      inp.classList.toggle('invalid', ok && !!a.invalid && inp.value !== '');
+    });
+  });
+}
+
+/* ================= summary & banners ================= */
+function renderSummary(res){
+  const u = unitWord(), el = $('#summary');
+  if (res.errors.length || !res.acts.length) { el.innerHTML = ''; return; }
+  const nCrit = res.acts.filter(a => a.crit).length, rest = res.acts.length - nCrit;
+  let html = `
+    <div class="tile"><span class="lbl">Project completion time</span><span class="big">${fmt(res.T)} <small>${u}</small></span>
+      <span class="sub">${state.mode === 'pert' ? 'Expected, from tₑ values' : 'Largest earliest finish'}</span></div>
+    <div class="tile wide"><span class="lbl">Critical path${res.paths.length > 1 ? 's (' + res.paths.length + ')' : ''}</span>
+      ${res.paths.map(p => `<div class="path">${p.map(esc).join(' – ')}</div>`).join('')}</div>
+    <div class="tile"><span class="lbl">Critical activities</span><span class="big">${nCrit} <small>of ${res.acts.length}</small></span>
+      <span class="sub">${rest === 1 ? 'The other one has' : 'The other ' + rest + ' have'} slack</span></div>`;
+  if (state.mode === 'pert') {
+    const target = num(state.target); let prob = '–', sub = 'Enter a target finish under Project';
+    if (isFinite(target)) {
+      if (res.sigma > EPS) { const z = (target - res.T) / res.sigma; prob = (phi(z)*100).toFixed(1) + '%'; sub = `Z = (${fmt(target)} − ${fmt(res.T)}) / ${fmt(res.sigma)} = ${z.toFixed(2)}`; }
+      else { prob = target + EPS >= res.T ? '100%' : '0%'; sub = 'σ is 0, so the finish is certain'; }
+    }
+    html += `<div class="tile"><span class="lbl">Std. deviation (σ)</span><span class="big">${fmt(res.sigma)} <small>${u}</small></span><span class="sub">σ² = ${fmt(res.sigma**2)}</span></div>
+      <div class="tile"><span class="lbl">P(finish ≤ ${isFinite(target) ? fmt(target) + ' ' + u : 'target'})</span><span class="big">${prob}</span><span class="sub">${sub}</span></div>`;
+  }
+  el.innerHTML = html;
+}
+function renderBanners(res){
+  const out = [];
+  if (!state.acts.length) out.push('<div class="banner info"><b>This project is empty.</b> Paste your activity table in step 2, or add activities one at a time at the bottom of the page.</div>');
+  res.errors.forEach(e => out.push(`<div class="banner bad"><b>Can't calculate yet.</b> ${esc(e)}</div>`));
+  if (!res.errors.length && res.acts.length) {
+    const miss = res.acts.filter(a => a.missing).map(a => a.id);
+    if (miss.length) out.push(`<div class="banner warn"><b>${miss.length} ${miss.length === 1 ? 'activity has' : 'activities have'} no ${state.mode === 'pert' ? 'complete a, m, b estimate' : 'time'}</b> and ${miss.length === 1 ? 'is' : 'are'} counted as 0: ${miss.map(esc).join(', ')}.</div>`);
+    const bad = res.acts.filter(a => a.invalid).map(a => a.id);
+    if (bad.length) out.push(`<div class="banner bad"><b>Check ${bad.map(esc).join(', ')}.</b> ${state.mode === 'pert' ? 'Estimates must satisfy 0 ≤ a ≤ m ≤ b.' : 'Times cannot be negative.'}</div>`);
+    if (!miss.length) {
+      const given = res.acts.filter(a => a.hasGiven);
+      if (given.length) {
+        const off = given.filter(a => !a.match);
+        out.push(off.length
+          ? `<div class="banner warn"><b>Slack differs from the given slack column for ${off.map(a => esc(a.id)).join(', ')}.</b> Those rows are marked red in the table.</div>`
+          : `<div class="banner good"><b>All ${given.length} slack values match the given slack column.</b></div>`);
+      }
+      const gc = res.acts.filter(a => a.hasGcrit);
+      if (gc.length) {
+        const saidYes = gc.filter(a => !a.gcritMatch && a.gcritYes), saidNo = gc.filter(a => !a.gcritMatch && !a.gcritYes);
+        if (!saidYes.length && !saidNo.length) out.push(`<div class="banner good"><b>Your table's Critical column matches the math for all ${gc.length} activities.</b></div>`);
+        else out.push(`<div class="banner warn"><b>Your table's Critical column disagrees with the math.</b> ${
+          saidYes.length ? `Marked Yes but they have slack: ${saidYes.map(a => `${esc(a.id)} (${fmt(a.slack)} ${unitWord()})`).join(', ')}. ` : ''}${
+          saidNo.length ? `Marked No but they have zero slack: ${saidNo.map(a => esc(a.id)).join(', ')}. ` : ''}Check those predecessors and times. If they are right, fix the Critical column in your Word table.</div>`);
+      }
+    }
+  }
+  $('#banners').innerHTML = out.join('');
+}
+
+/* ================= shared network drawing ================= */
+const PAGE = { portrait: { w: 624, h: 864, name: 'portrait' }, landscape: { w: 864, h: 624, name: 'landscape' } }; // 6.5 × 9 in at 96 px/in
+const NET_STYLE = `
+.pc-bg{fill:#f2f2f2;stroke:#333;stroke-width:1}
+.pc-cell{fill:#f7f7f7;stroke:#222;stroke-width:1}
+.pc-out{fill:none;stroke:#222;stroke-width:1}
+.pc-out.crit{stroke:${RED};stroke-width:3.4}
+.pc-id{font:15px Arial,Helvetica,sans-serif;fill:#5b0d36}
+.pc-num{font:15px Arial,Helvetica,sans-serif;fill:#111}
+.sm{font-size:14.5px}
+.pc-ms{fill:#f7f7f7;stroke:#222;stroke-width:1.4}
+.pc-ms.crit{stroke:${RED};stroke-width:3.4}
+.pc-mstext{font:21px Arial,Helvetica,sans-serif;fill:#111}
+.pc-mstext.sm{font-size:14px}
+.pc-arrow{fill:none;stroke:#2b2b2b;stroke-width:1.1;stroke-linejoin:round}
+.pc-arrow.crit{stroke:${RED};stroke-width:3}
+.pc-head{fill:#fff;stroke:#2b2b2b;stroke-width:1.1;stroke-linejoin:round}
+.pc-head.crit{stroke:${RED};stroke-width:2.2}
+.pc-conn{fill:#fff;stroke:#2b2b2b;stroke-width:1.3}
+.pc-conn.crit{stroke:${RED};stroke-width:3}
+.pc-ctext{font:bold 13px Arial,Helvetica,sans-serif;fill:#111}
+.pc-div{stroke:#9a9a9a;stroke-width:1;stroke-dasharray:6 5}
+.pc-cap{font:bold 18px Arial,Helvetica,sans-serif;fill:#c00000;text-decoration:underline}
+.pc-note{font:bold 15px "Times New Roman",Times,serif;fill:#1a1aa6}
+.pc-key{font:12.5px Arial,Helvetica,sans-serif;fill:#222}
+.pc-b{font-weight:bold}
+.pc-src{font:italic 12.5px Arial,Helvetica,sans-serif;fill:#444}`;
+const BIG = { C1: 32, C2: 42, RH: 27, cls: '' }, SMALL = { C1: 33, C2: 35, RH: 24, cls: ' sm' };
+const dimsW = d => d.C1 + 2*d.C2, dimsH = d => d.RH*2;
+
+function levelsOf(res){
+  const L = new Map([['__S', 0]]);
+  res.order.forEach(id => { const a = res.byId.get(id); L.set(id, a.preds.length ? 1 + Math.max(...a.preds.map(p => L.get(p))) : 1); });
+  const maxL = res.order.length ? Math.max(...res.order.map(id => L.get(id))) : 0;
+  L.set('__F', maxL + 1);
+  return { L, maxL };
+}
+function realEdges(res){
+  const { byId, T, critEdge } = res, out = [];
+  res.acts.forEach(a => {
+    if (!a.preds.length) out.push(['__S', a.id, a.crit && a.es < EPS]);
+    a.preds.forEach(p => out.push([p, a.id, critEdge(byId.get(p), a)]));
+    if (!a.succs.length) out.push([a.id, '__F', a.crit && Math.abs(a.ef - T) < EPS]);
+  });
+  return out;
+}
+function boxSvg(a, x, y, d, step, showCrit, opt){
+  const W = dimsW(d), H = dimsH(d), crit = showCrit && a.crit;
+  const v = (val, show) => show ? fmt(val) : '';
+  const base = Math.round(d.RH*0.7);
+  const cell = (cx, cy, w, txt, cls, fill) => `<rect class="pc-cell" x="${cx}" y="${cy}" width="${w}" height="${d.RH}"${fill ? ` style="fill:${fill}"` : ''}/>` +
+    (txt !== '' ? `<text class="${cls}${d.cls}" x="${cx + w/2}" y="${cy + base}" text-anchor="middle">${txt}</text>` : '');
+  return `<g><title>${esc(a.id)}${a.raw.desc ? ': ' + esc(a.raw.desc) : ''} (time ${a.missing ? '?' : fmt(a.dur)})
+ES ${fmt(a.es)} · EF ${fmt(a.ef)} · LS ${fmt(a.ls)} · LF ${fmt(a.lf)} · Slack ${fmt(a.slack)}</title>
+    ${cell(x, y, d.C1, esc(a.id), 'pc-id')}${cell(x + d.C1, y, d.C2, v(a.es, step >= 2), 'pc-num')}${cell(x + d.C1 + d.C2, y, d.C2, v(a.ef, step >= 2), 'pc-num')}
+    ${cell(x, y + d.RH, d.C1, a.missing ? '?' : fmt(a.dur), opt && opt.hiTime ? 'pc-id pc-b' : 'pc-id', opt && opt.hiTime ? '#cfdcf3' : '')}${cell(x + d.C1, y + d.RH, d.C2, v(a.ls, step >= 3), 'pc-num')}${cell(x + d.C1 + d.C2, y + d.RH, d.C2, v(a.lf, step >= 3), 'pc-num')}
+    <rect class="pc-out${crit ? ' crit' : ''}" x="${x}" y="${y}" width="${W}" height="${H}"/></g>`;
+}
+function arrowSvg(pts, crit, small, noHead){
+  const clean = pts.filter((p, k) => k === 0 || Math.abs(p[0] - pts[k-1][0]) > 0.01 || Math.abs(p[1] - pts[k-1][1]) > 0.01);
+  if (clean.length < 2) return '';
+  const cls = crit ? ' crit' : '';
+  const P = p => p.map(n => n.toFixed(1)).join(',');
+  if (noHead) return `<polyline class="pc-arrow${cls}" points="${clean.map(P).join(' ')}"/>`;
+  const [x2, y2] = clean[clean.length - 1], [x1, y1] = clean[clean.length - 2];
+  const ang = Math.atan2(y2 - y1, x2 - x1), Lh = (crit ? 15 : 12)*(small ? 0.85 : 1), Wd = (crit ? 6.5 : 5)*(small ? 0.85 : 1);
+  const bx = x2 - Lh*Math.cos(ang), by = y2 - Lh*Math.sin(ang), px = -Math.sin(ang)*Wd, py = Math.cos(ang)*Wd;
+  clean[clean.length - 1] = [bx, by];
+  return `<polyline class="pc-arrow${cls}" points="${clean.map(P).join(' ')}"/>
+    <polygon class="pc-head${cls}" points="${x2.toFixed(1)},${y2.toFixed(1)} ${(bx + px).toFixed(1)},${(by + py).toFixed(1)} ${(bx - px).toFixed(1)},${(by - py).toFixed(1)}"/>`;
+}
+function wrapLine(text, maxW, charW){
+  const out = []; let cur = '';
+  text.split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (t.length*charW > maxW && cur) { out.push(cur); cur = w; } else cur = t; });
+  if (cur) out.push(cur); return out;
+}
+function captionLines(res, width, step, connCount){
+  const u = state.unit || 'time', maxW = width - 32, T = fmt(res.T), lines = [];
+  const note = t => wrapLine(t, maxW, 7.4).forEach(l => lines.push({ cls: 'pc-note', t: l, h: 20 }));
+  if (step === 4) {
+    res.paths.forEach(p => wrapLine('Critical Path: Start – ' + p.join(' – ') + ' – Finish', maxW, 10.6).forEach(l => lines.push({ cls: 'pc-cap', t: l, h: 25 })));
+    note(`Project completion time: ${T} ${u}. Critical activities and arrows are outlined in red. Shift resources from activities with slack to those that are critical.`);
+  } else if (step === 1) note(`Project network: each box shows the activity (top left) and its time in ${u} (bottom left).`);
+  else if (step === 2) note(`Forward pass: go left to right, keeping a running total in the top row (ES, EF). Where two or more arrows go into a box, carry forward the biggest EF. PERT project deadline = ${T} ${u}.`);
+  else note(`Backward pass: go right to left from the deadline of ${T}, filling in the bottom row (LS, LF). Where two or more arrows come back into a box, carry back the smallest LS. This is CPM.`);
+  if (connCount) wrapLine('Numbered circles are connectors: an arrow that ends at a circle continues from the circle with the same number in the next row.', maxW, 6.6).forEach(l => lines.push({ cls: 'pc-key', t: l, h: 18 }));
+  return lines;
+}
+const capHeight = lines => lines.length ? 14 + lines.reduce((s, l) => s + l.h, 0) : 0;
+const capSvg = (lines, top) => { let cy = top + 14; return lines.map(l => { cy += l.h; return `<text class="${l.cls}" x="16" y="${cy - 6}">${esc(l.t)}</text>`; }).join(''); };
+function enumerateStarts(maxL, maxBands, visit){
+  const rec = (starts, n) => { visit(starts); if (n >= maxBands) return; const last = starts[starts.length - 1]; for (let l = last + 2; l <= maxL; l++) rec([...starts, l], n + 1); };
+  rec([0], 1);
+}
+
+/* ================= layout A: class style, wrapped rows with connector circles ================= */
+const SP = { wide: { gx: 74, gy: 34, pad: 22 }, page: { gx: 46, gy: 22, pad: 16 } };
+const MSW = 92, MSH = 50, CR = 15, BANDGAP = 34;
+function buildBands(res, starts, sp, doOrder, showCrit, rank, dims){
+  const W = dimsW(dims || BIG), H = dimsH(dims || BIG);
+  const { byId } = res, { L, maxL } = res.lv, NB = starts.length;
+  const bandOf = l => { let b = 0; for (let k = 0; k < NB; k++) if (l >= starts[k]) b = k; return b; };
+  const bands = starts.map((lo, b) => ({ lo, hi: b + 1 < NB ? starts[b+1] - 1 : maxL + 1, cols: new Map(), hasIn: false, hasOut: false }));
+  const info = new Map();
+  const add = (id, band, col, kind, extra) => { info.set(id, Object.assign({ band, col, kind }, extra || {})); const c = bands[band].cols; (c.get(col) || c.set(col, []).get(col)).push(id); };
+  ['__S', ...res.order, '__F'].forEach(id => add(id, bandOf(L.get(id)), L.get(id), id.startsWith('__') ? 'ms' : 'act'));
+  const chains = [], connNum = new Map(), inChain = new Map(); let dc = 0;
+  const dummies = (band, from, to) => { const out = []; for (let l = from; l <= to; l++) { const d = '__d' + (dc++); add(d, band, l, 'dummy'); out.push(d); } return out; };
+  realEdges(res).forEach(([u, v, c]) => {
+    const bu = info.get(u).band, bv = info.get(v).band;
+    if (bu === bv) { chains.push({ chain: [u, ...dummies(bu, L.get(u) + 1, L.get(v) - 1), v], c }); return; }
+    if (!connNum.has(v)) connNum.set(v, connNum.size + 1);
+    const n = connNum.get(v), oid = `__o${n}_${bu}`, iid = `__i${n}_${bv}`;
+    if (!info.has(oid)) { add(oid, bu, bands[bu].hi + 1, 'out', { n, crit: false }); bands[bu].hasOut = true; }
+    chains.push({ chain: [u, ...dummies(bu, L.get(u) + 1, bands[bu].hi), oid], c });
+    if (!info.has(iid)) {
+      add(iid, bv, bands[bv].lo - 1, 'in', { n, crit: false }); bands[bv].hasIn = true;
+      const ch = { chain: [iid, ...dummies(bv, bands[bv].lo, L.get(v) - 1), v], c: false };
+      chains.push(ch); inChain.set(iid, ch);
+    }
+    if (c) { info.get(oid).crit = true; info.get(iid).crit = true; inChain.get(iid).c = true; }
+  });
+  const pos = new Map();
+  bands.forEach((B, bi) => {
+    const keys = [...B.cols.keys()].sort((x, y) => x - y);
+    const setPos = () => keys.forEach(k => { const c = B.cols.get(k); c.forEach((id, i) => pos.set(id, i - (c.length - 1) / 2)); });
+    setPos();
+    if (doOrder) {
+      const nbIn = new Map(), nbOut = new Map(), push = (m, k, v) => (m.get(k) || m.set(k, []).get(k)).push(v);
+      chains.forEach(({ chain }) => { if (info.get(chain[0]).band !== bi) return; for (let k = 0; k < chain.length - 1; k++) { push(nbOut, chain[k], chain[k+1]); push(nbIn, chain[k+1], chain[k]); } });
+      const bary = (id, m) => { const n = m.get(id) || []; return n.length ? n.reduce((s, x) => s + pos.get(x), 0) / n.length : pos.get(id); };
+      const pull = id => (showCrit && byId.get(id)?.crit) ? 0.35 : 0;
+      const sweep = (k, m) => { const c = B.cols.get(k); const key = new Map(c.map(id => [id, bary(id, m) * (1 - pull(id)) + (rank ? rank(id)*1000 : 0)])); c.sort((x, y) => key.get(x) - key.get(y)); setPos(); };
+      for (let it = 0; it < 10; it++) { keys.slice(1).forEach(k => sweep(k, nbIn)); keys.slice(0, -1).reverse().forEach(k => sweep(k, nbOut)); }
+      keys.slice(1).forEach(k => sweep(k, nbIn));
+    }
+    B.rows = Math.max(1, ...[...B.cols.values()].map(c => c.length));
+    B.h = (B.rows - 1)*(H + sp.gy) + Math.max(H, MSH);
+    B.x0 = sp.pad + (B.hasIn ? CR*2 + 30 : 0);
+    B.colX = l => B.x0 + (l - B.lo)*(W + sp.gx);
+    B.outCx = B.colX(B.hi) + W + 34 + CR;
+    B.w = (B.hasOut ? B.outCx + CR : B.colX(B.hi) + W) + sp.pad;
+  });
+  const width = Math.max(...bands.map(B => B.w));
+  const bandsH = bands.reduce((s, B) => s + B.h, 0) + BANDGAP*(NB - 1) + sp.pad*2;
+  return { bands, info, chains, pos, width, bandsH, connCount: connNum.size };
+}
+function chooseStarts(res, mode){
+  if (mode === 'wide') return [0];
+  const page = PAGE[mode]; let best = null;
+  enumerateStarts(res.lv.maxL, 4, starts => {
+    const lay = buildBands(res, starts, SP.page, false, false);
+    const h = lay.bandsH + capHeight(captionLines(res, lay.width, 4, lay.connCount));
+    const scale = Math.min(page.w / lay.width, page.h / h, 1.6);
+    const score = scale * (1 - 0.04*(starts.length - 1)) - 0.002*lay.connCount;
+    if (!best || score > best.score) best = { score, starts };
+  });
+  return best.starts;
+}
+function drawWrapped(res, mode, step){
+  const showCrit = step >= 4, W = dimsW(BIG), H = dimsH(BIG);
+  const sp = mode === 'wide' ? SP.wide : SP.page;
+  const lay = buildBands(res, chooseStarts(res, mode), sp, true, showCrit);
+  const { bands, info: ni, chains, pos } = lay, { byId } = res;
+  let y0 = sp.pad; bands.forEach(B => { B.top = y0; y0 += B.h + BANDGAP; });
+  const width = lay.width, caps = captionLines(res, width, step, lay.connCount), height = lay.bandsH + capHeight(caps);
+  const B = id => bands[ni.get(id).band];
+  const Y = id => { const b = B(id); return b.top + ((b.rows - 1)/2 + pos.get(id))*(H + sp.gy) + Math.max(H, MSH)/2; };
+  const X = id => { const n = ni.get(id), b = B(id); return n.kind === 'in' ? sp.pad : n.kind === 'out' ? b.outCx - CR : b.colX(n.col); };
+  const outX = id => { const k = ni.get(id).kind; return k === 'ms' ? X(id) + W/2 + MSW/2 : k === 'in' ? sp.pad + 2*CR : X(id) + W; };
+  const inX = id => { const k = ni.get(id).kind; return k === 'ms' ? X(id) + W/2 - MSW/2 : k === 'out' ? B(id).outCx - CR : X(id); };
+  const outs = [...ni.entries()].filter(([, n]) => n.kind === 'out').sort((a, b) => a[1].band - b[1].band || pos.get(a[0]) - pos.get(b[0]));
+  const renum = new Map(); outs.forEach(([, n]) => { if (!renum.has(n.n)) renum.set(n.n, renum.size + 1); });
+  ni.forEach(n => { if (n.kind === 'in' || n.kind === 'out') n.n = renum.get(n.n) ?? n.n; });
+  const arrow = ({ chain, c }) => {
+    const pts = [[outX(chain[0]), Y(chain[0])]];
+    chain.slice(1, -1).forEach(d => { pts.push([X(d), Y(d)], [X(d) + W, Y(d)]); });
+    const v = chain[chain.length - 1]; pts.push([inX(v), Y(v)]);
+    return arrowSvg(pts, showCrit && c, false);
+  };
+  const node = id => {
+    const n = ni.get(id);
+    if (n.kind === 'dummy') return '';
+    if (n.kind === 'in' || n.kind === 'out') {
+      const cx = n.kind === 'in' ? sp.pad + CR : B(id).outCx, cy = Y(id);
+      return `<circle class="pc-conn${showCrit && n.crit ? ' crit' : ''}" cx="${cx}" cy="${cy}" r="${CR}"/><text class="pc-ctext" x="${cx}" y="${cy + 4.5}" text-anchor="middle">${n.n}</text>`;
+    }
+    if (n.kind === 'ms') {
+      const cx = X(id) + W/2, y = Y(id);
+      return `<rect class="pc-ms${showCrit && res.paths.length ? ' crit' : ''}" x="${cx - MSW/2}" y="${y - MSH/2}" width="${MSW}" height="${MSH}"/>
+        <text class="pc-mstext" x="${cx}" y="${y + 7}" text-anchor="middle">${id === '__S' ? 'Start' : 'Finish'}</text>`;
+    }
+    return boxSvg(byId.get(id), X(id), Y(id) - H/2, BIG, step, showCrit);
+  };
+  const dividers = bands.slice(1).map(b => `<line class="pc-div" x1="10" y1="${b.top - BANDGAP/2}" x2="${width - 10}" y2="${b.top - BANDGAP/2}"/>`).join('');
+  const isC = c => showCrit && c.c;
+  const body = `<rect class="pc-bg" x="1" y="1" width="${width - 2}" height="${lay.bandsH - 2}"/>${dividers}
+    ${chains.filter(c => !isC(c)).map(arrow).join('')}${chains.filter(isC).map(arrow).join('')}
+    ${[...ni.keys()].map(node).join('')}${capSvg(caps, lay.bandsH)}`;
+  return { body, width, height, font: 15, rows: bands.length };
+}
+
+/* ================= layout B: one page, ProjectLibre style ================= */
+// Boxes step downward like ProjectLibre's network view and arrows run on right-angle tracks that
+// branch off shared lines. To fill a horizontal page, the drawing folds into stacked rows, and
+// every arrow stays one continuous line: it runs down the right edge, back along a track between
+// rows, and down the left edge into its box. Nothing is cut apart or replaced by connector symbols.
+function stairLayout(res, starts){
+  const d = SMALL, W1 = dimsW(d), H1 = dimsH(d), PAD = 12, ROWGAP = 11, LANE = 6, MSW1 = 54;
+  const { byId, order } = res, { L, maxL } = res.lv, NB = starts.length;
+  const bandOf = l => { let b = 0; for (let k = 0; k < NB; k++) if (l >= starts[k]) b = k; return b; };
+  const ids = ['__S', ...order, '__F'], idx = new Map(ids.map((id, k) => [id, k]));
+  const isMs = id => id === '__S' || id === '__F';
+  const bands = starts.map((lo, b) => ({ lo, hi: b + 1 < NB ? starts[b+1] - 1 : maxL + 1, nodes: [], edges: [], col: new Map(), kind: new Map() }));
+  ids.forEach(id => { const B = bands[bandOf(L.get(id))]; B.nodes.push(id); B.col.set(id, L.get(id)); B.kind.set(id, isMs(id) ? 'ms' : 'act'); });
+  const cross = new Map(), ptCrit = new Map();
+  realEdges(res).forEach(([u, v, c]) => {
+    const bu = bandOf(L.get(u)), bv = bandOf(L.get(v));
+    if (bu === bv) { bands[bu].edges.push({ u, v, c }); return; }
+    let cr = cross.get(v);
+    if (!cr) {
+      cr = { v, bv, c: false, exits: new Map(), entry: 'E:' + v };
+      const B = bands[bv]; B.nodes.push(cr.entry); B.col.set(cr.entry, B.lo - 1); B.kind.set(cr.entry, 'pt');
+      cr.entryEdge = { u: cr.entry, v, c: false }; B.edges.push(cr.entryEdge); cross.set(v, cr);
+    }
+    if (!cr.exits.has(bu)) { const X = 'X:' + v + ':' + bu, B = bands[bu]; B.nodes.push(X); B.col.set(X, B.hi + 1); B.kind.set(X, 'pt'); cr.exits.set(bu, { id: X, band: bu, c: false }); }
+    const ex = cr.exits.get(bu);
+    bands[bu].edges.push({ u, v: ex.id, c, toPt: true });
+    if (c) { cr.c = true; ex.c = true; cr.entryEdge.c = true; }
+  });
+  cross.forEach(cr => { ptCrit.set(cr.entry, cr.c); cr.exits.forEach(ex => ptCrit.set(ex.id, ex.c)); });
+  const isCrit = id => isMs(id) || !!byId.get(id)?.crit || !!ptCrit.get(id);
+  const tieIdx = id => idx.has(id) ? idx.get(id) : (idx.get(id.split(':')[1]) ?? 0);
+
+  bands.forEach(B => {
+    const preds = new Map(); B.edges.forEach(e => (preds.get(e.v) || preds.set(e.v, []).get(e.v)).push(e.u));
+    const cols = [...new Set(B.nodes.map(id => B.col.get(id)))].sort((a, b) => a - b);
+    B.cmin = cols[0]; B.cmax = cols[cols.length - 1];
+    B.row = new Map(); const occ = new Set(); let maxRow = 0;
+    cols.forEach(k => {
+      const col = B.nodes.filter(id => B.col.get(id) === k);
+      const base = new Map(col.map(id => { const p = preds.get(id); return [id, p && p.length ? Math.min(...p.map(q => B.row.get(q))) : 0]; }));
+      col.sort((x, y) => base.get(x) - base.get(y) || (isCrit(y) - isCrit(x)) || tieIdx(x) - tieIdx(y));
+      let lastR = -1;
+      col.forEach(id => { const r = Math.max(base.get(id), lastR + 1); B.row.set(id, r); occ.add(k + ',' + r); lastR = r; maxRow = Math.max(maxRow, r); });
+    });
+    const boxFree = (r, c1, c2) => { for (let k = c1 + 1; k < c2; k++) if (occ.has(k + ',' + r)) return false; return true; };
+    const hOcc = new Map();
+    const trackFree = (r, e) => (hOcc.get(r) || []).every(t => !(e.cu < t.cv && t.cu < e.cv) || t.u === e.u || t.v === e.v);
+    const boxRows = maxRow;
+    B.edges.forEach(e => { e.cu = B.col.get(e.u); e.cv = B.col.get(e.v); e.ru = B.row.get(e.u); e.rv = B.row.get(e.v); });
+    [...B.edges].sort((a, b) => (b.c - a.c) || ((a.cv - a.cu) - (b.cv - b.cu))).forEach(e => {
+      let rho = e.rv;
+      if (e.cv > e.cu + 1) {
+        const cands = [e.rv, e.ru]; for (let k = 1; k <= boxRows + B.edges.length; k++) cands.push(e.rv + k, e.rv - k);
+        rho = cands.find(r => r >= 0 && boxFree(r, e.cu, e.cv) && trackFree(r, e));
+        (hOcc.get(rho) || hOcc.set(rho, []).get(rho)).push({ cu: e.cu, cv: e.cv, u: e.u, v: e.v });
+      }
+      e.rho = rho; maxRow = Math.max(maxRow, rho);
+    });
+    const gaps = new Map();
+    const addIv = (k, g, a, b) => { const m = gaps.get(k) || gaps.set(k, new Map()).get(k); const lo = Math.min(a, b), hi = Math.max(a, b), cur = m.get(g); if (cur) { cur.lo = Math.min(cur.lo, lo); cur.hi = Math.max(cur.hi, hi); } else m.set(g, { lo, hi }); };
+    B.edges.forEach(e => { addIv(e.cu, 'S:' + e.u, e.ru, e.rho); if (e.cv > e.cu + 1 && e.rho !== e.rv) addIv(e.cv - 1, 'T:' + e.v, e.rho, e.rv); });
+    B.lanes = new Map();
+    for (let k = B.cmin; k < B.cmax; k++) {
+      const arr = [...(gaps.get(k) || new Map()).entries()].map(([g, iv]) => ({ g, lo: iv.lo, hi: iv.hi })).filter(o => o.hi > o.lo).sort((a, b) => a.lo - b.lo || a.hi - b.hi);
+      const ends = [], map = new Map();
+      arr.forEach(o => { let j = ends.findIndex(e => e < o.lo); if (j < 0) { j = ends.length; ends.push(o.hi); } else ends[j] = o.hi; map.set(o.g, j); });
+      B.lanes.set(k, { map, n: Math.max(1, ends.length) });
+    }
+    B.colWidth = k => { const col = B.nodes.filter(id => B.col.get(id) === k); if (col.every(id => B.kind.get(id) === 'pt')) return 0; if (col.some(id => B.kind.get(id) === 'ms')) return MSW1; return W1; };
+    B.maxRow = maxRow;
+  });
+
+  // Global geometry
+  const targets = [...cross.values()].sort((a, b) => a.bv - b.bv || bands[a.bv].row.get(a.entry) - bands[b.bv].row.get(b.entry));
+  targets.forEach((t, i) => t.lane = i);
+  const nX = targets.length;
+  const left0 = PAD + (nX ? nX*LANE + 8 : 0);
+  bands.forEach(B => {
+    B.colX = new Map(); let x = left0;
+    for (let k = B.cmin; k <= B.cmax; k++) { B.colX.set(k, x); x += B.colWidth(k) + (k < B.cmax ? 9 + (B.lanes.get(k).n - 1)*LANE + 15 : 0); }
+    B.right = B.colX.get(B.cmax) + B.colWidth(B.cmax);
+  });
+  const contentRight = Math.max(...bands.map(B => B.right));
+  const rightLane = i => contentRight + 12 + i*LANE, leftLane = i => PAD + i*LANE;
+  const width = (nX ? rightLane(nX - 1) : contentRight) + PAD;
+  let y = PAD;
+  bands.forEach((B, b) => {
+    if (b > 0) { const tr = targets.filter(t => t.bv === b); B.gapTop = y; y += 14 + Math.max(1, tr.length)*LANE + 6; tr.forEach((t, i) => t.trackY = B.gapTop + 10 + i*LANE); }
+    B.top = y; B.h = (B.maxRow + 1)*(H1 + ROWGAP) - ROWGAP; y += B.h;
+  });
+  const netH = y + PAD;
+  const rowY = (B, r) => B.top + r*(H1 + ROWGAP) + H1/2;
+  const laneX = (B, k, g) => B.colX.get(k) + B.colWidth(k) + 9 + (B.lanes.get(k)?.map.get(g) ?? 0)*LANE;
+
+  const draw = (step, showCrit) => {
+    const segs = [], heads = [];
+    bands.forEach(B => B.edges.forEach(e => {
+      const xa = laneX(B, e.cu, 'S:' + e.u), y0 = rowY(B, e.ru), yr = rowY(B, e.rho), yv = rowY(B, e.rv);
+      const pts = [[B.colX.get(e.cu) + B.colWidth(e.cu), y0], [xa, y0], [xa, yr]];
+      if (e.cv > e.cu + 1 && e.rho !== e.rv) { const xb = laneX(B, e.cv - 1, 'T:' + e.v); pts.push([xb, yr], [xb, yv]); }
+      pts.push([B.colX.get(e.cv), yv]);
+      (showCrit && e.c ? heads : segs).push(arrowSvg(pts, showCrit && e.c, true, B.kind.get(e.v) === 'pt'));
+    }));
+    targets.forEach(t => {
+      const Bv = bands[t.bv], enY = rowY(Bv, Bv.row.get(t.entry)), enX = Bv.colX.get(Bv.cmin);
+      t.exits.forEach(ex => {
+        const Bu = bands[ex.band], exY = rowY(Bu, Bu.row.get(ex.id)), exX = Bu.colX.get(Bu.cmax);
+        const pts = [[exX, exY], [rightLane(t.lane), exY], [rightLane(t.lane), t.trackY], [leftLane(t.lane), t.trackY], [leftLane(t.lane), enY], [enX, enY]];
+        (showCrit && ex.c ? heads : segs).push(arrowSvg(pts, showCrit && ex.c, true, true));
+      });
+    });
+    const nodes = bands.map(B => B.nodes.map(id => {
+      const k = B.col.get(id), x = B.colX.get(k), yc = rowY(B, B.row.get(id)), kind = B.kind.get(id);
+      if (kind === 'pt') return '';
+      if (kind === 'ms') return `<rect class="pc-ms${showCrit && res.paths.length ? ' crit' : ''}" x="${x}" y="${yc - H1/2}" width="${MSW1}" height="${H1}"/><text class="pc-mstext sm" x="${x + MSW1/2}" y="${yc + 5}" text-anchor="middle">${id === '__S' ? 'Start' : 'Finish'}</text>`;
+      return boxSvg(byId.get(id), x, yc - H1/2, d, step, showCrit);
+    }).join('')).join('');
+    return `<rect class="pc-bg" x="1" y="1" width="${width - 2}" height="${netH - 2}"/>${segs.join('')}${heads.join('')}${nodes}`;
+  };
+  return { width, netH, draw, rows: NB };
+}
+function drawOnePage(res, step, orient){
+  const page = PAGE[orient]; let best = null;
+  enumerateStarts(res.lv.maxL, 4, starts => {
+    const lay = stairLayout(res, starts);
+    const w = Math.max(lay.width, 560), h = lay.netH + capHeight(captionLines(res, w, 4, 0));
+    const scale = Math.min(page.w / w, page.h / h);
+    const score = scale * (1 - 0.03*(starts.length - 1));
+    if (!best || score > best.score) best = { score, lay };
+  });
+  const lay = best.lay, width = Math.max(lay.width, 560), caps = captionLines(res, width, step, 0);
+  return { body: lay.draw(step, step >= 4) + capSvg(caps, lay.netH), width, height: lay.netH + capHeight(caps), font: 14.5, rows: lay.rows };
+}
+
+function renderDiagram(res){
+  const box = $('#diagram'), wrap = $('#diagram-wrap'), info = $('#fitinfo');
+  const layout = state.layout, mode = layout === 'wide' ? 'wide' : state.orient;
+  wrap.classList.toggle('fit', !!state.fit); wrap.classList.toggle('page', mode !== 'wide' && !state.fit);
+  if (res.errors.length) { box.innerHTML = '<div class="diagram-empty">Fix the problem above to draw the network.</div>'; info.textContent = ''; return; }
+  if (!res.acts.length) { box.innerHTML = '<div class="diagram-empty">Add activities to draw the network.</div>'; info.textContent = ''; return; }
+  res.lv = levelsOf(res);
+  const out = layout === 'onepage' ? drawOnePage(res, state.step, state.orient) : drawWrapped(res, mode, state.step);
+  const { width, height } = out;
+  const scale = mode === 'wide' ? Math.min(1, 864/width) : Math.min(PAGE[mode].w/width, PAGE[mode].h/height);
+  const dispW = mode === 'wide' || state.fit ? width : width*scale;
+  box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" id="net-svg" width="${dispW.toFixed(0)}" height="${(dispW*height/width).toFixed(0)}" viewBox="0 0 ${width.toFixed(1)} ${height.toFixed(1)}" role="img" aria-label="PERT/CPM project network">
+    <style>${NET_STYLE}</style><rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>${out.body}</svg>`;
+  const pt = out.font*0.75*scale, size = `Box text prints at about <b>${pt.toFixed(1)} pt</b>`;
+  const tail = state.fit ? '' : ' Shown here at its printed size.';
+  if (mode === 'wide') info.innerHTML = `One long row, ${Math.round(width)} × ${Math.round(height)} px. On a landscape Word page the text would print at about <b>${pt.toFixed(1)} pt</b>, so use one of the other layouts for Word.`;
+  else if (layout === 'onepage') info.innerHTML = `The whole network on one ${state.orient} Letter page (1-inch margins). ${out.rows > 1 ? `To fill the page it folds into <b>${out.rows} stacked rows</b>, and every arrow stays one continuous line, with no connector symbols.` : 'It fits in a single row.'} ${size}.${tail}`;
+  else info.innerHTML = `${out.rows === 1 ? 'Fits in a single row' : `Wrapped into <b>${out.rows} rows</b> joined by numbered connector circles`} on a ${state.orient} Letter page (1-inch margins). ${size}${pt < 7.5 ? '. Try the other orientation for larger text' : ''}.${tail}`;
+}
+
+/* ================= Gantt chart ================= */
+const GBG = { tan: ['#e9c46f', '#c9a552'], white: ['#ffffff', '#dddddd'], gray: ['#efefef', '#d0d0d0'], blue: ['#dfeaf6', '#b7cde3'], green: ['#e3f1de', '#bcd8b4'] };
+function renderGantt(res){
+  const box = $('#gantt'), G = state.g, mode = G.page;
+  $('#gantt-wrap').classList.toggle('fit', !!state.fit); $('#gantt-wrap').classList.toggle('page', mode !== 'wide' && !state.fit);
+  if (res.errors.length || !res.acts.length) { box.innerHTML = '<div class="diagram-empty">The Gantt chart appears once the network can be calculated.</div>'; return; }
+  const idOnly = G.labels === 'id';
+  const cfg = mode === 'portrait' ? { total: 624, labelW: idOnly ? 44 : 212, rowH: 21, f: 10.5, chars: 34, tick: 9, head: 11 }
+            : mode === 'landscape' ? { total: 864, labelW: idOnly ? 46 : 290, rowH: 20, f: 11, chars: 46, tick: 10, head: 12 }
+            : { total: 0, labelW: idOnly ? 56 : 330, rowH: 26, f: 12.5, chars: 46, tick: 11, head: 13 };
+  const rows = G.sort ? [...res.acts].sort((a, b) => a.es - b.es || a.i - b.i) : res.acts;
+  const T = Math.max(1, Math.ceil(res.T));
+  const plotW = cfg.total ? cfg.total - cfg.labelW - 14 : Math.max(10, Math.min(30, 900/T))*T;
+  const pxU = (plotW - 16) / T;
+  const top = cfg.head + 22, plotX = cfg.labelW, plotH = rows.length*cfg.rowH + 10;
+  const width = cfg.total || cfg.labelW + plotW + 30;
+  const xs = v => plotX + 8 + v*pxU;
+  const every = pxU >= 18 ? 1 : pxU >= 9 ? 2 : pxU >= 4 ? 5 : 10;
+  const [bg, grid] = GBG[G.bg] || GBG.tan;
+  const style = `.g-panel{fill:${bg};stroke:#222;stroke-width:1.3}
+.g-stripe{fill:#000;opacity:.045}
+.g-label{font:${cfg.f}px Arial,Helvetica,sans-serif;fill:#222}
+.g-label.crit{fill:${RED};font-weight:700}
+.g-head{font:700 ${cfg.head}px Arial,Helvetica,sans-serif;fill:#222}
+.g-bar{stroke:#1d1d1d;stroke-width:2.4;fill:none}
+.g-bar.crit{stroke:${RED};stroke-width:3.4}
+.g-solid{fill:#3a3f47}
+.g-solid.crit{fill:${RED}}
+.g-slack{stroke:#4d4d4d;stroke-width:1.3;stroke-dasharray:3 3;fill:none}
+.g-tick{stroke:#222;stroke-width:1.1}
+.g-tnum{font:${cfg.tick}px Arial,Helvetica,sans-serif;fill:#222;text-anchor:middle}
+.g-axis{font:700 ${cfg.f + 0.5}px Arial,Helvetica,sans-serif;fill:#222;text-anchor:middle}
+.g-grid{stroke:${grid};stroke-width:.7}
+.g-legend{font:${cfg.f}px Arial,Helvetica,sans-serif;fill:#222}
+.g-num{font:${cfg.f - 1.5}px Arial,Helvetica,sans-serif;fill:#333}`;
+  let g = `<text class="g-head" x="8" y="${top - 8}">${idOnly ? 'ID' : 'Activity'}</text>
+    <rect class="g-panel" x="${plotX}" y="${top}" width="${plotW}" height="${plotH}"/>`;
+  rows.forEach((a, k) => { if (k % 2) g += `<rect class="g-stripe" x="${plotX + 1}" y="${top + 5 + k*cfg.rowH}" width="${plotW - 2}" height="${cfg.rowH}"/>`; });
+  for (let t = 0; t <= T; t += every) g += `<line class="g-grid" x1="${xs(t)}" y1="${top + 1}" x2="${xs(t)}" y2="${top + plotH - 1}"/>`;
+  for (let t = 0; t <= T; t += every) g += `<text class="g-tnum" x="${xs(t)}" y="${top - 6}">${t}</text>`;
+  const cap = Math.min(6, cfg.rowH*0.28), barH = Math.max(6, cfg.rowH*0.5);
+  rows.forEach((a, k) => {
+    const y = top + 5 + k*cfg.rowH + cfg.rowH/2, crit = a.crit ? ' crit' : '';
+    const label = idOnly ? a.id : `${a.id}  ${a.raw.desc || ''}`.trim();
+    g += `<text class="g-label${crit}" x="8" y="${y + cfg.f*0.35}">${esc(label.length > cfg.chars ? label.slice(0, cfg.chars - 1) + '…' : label)}<title>${esc(a.id + ' ' + (a.raw.desc || ''))}: ${fmt(a.es)}–${fmt(a.ef)}, slack ${fmt(a.slack)}</title></text>`;
+    const x1 = xs(a.es), x2 = xs(a.ef);
+    if (a.slack > EPS) g += `<path class="g-slack" d="M${x2},${y} H${xs(a.lf)} M${xs(a.lf)},${y - 3} V${y + 3}"/>`;
+    if (G.bars === 'ibeam') g += `<path class="g-bar${crit}" d="M${x1},${y} H${x2} M${x1},${y - cap} V${y + cap} M${x2},${y - cap} V${y + cap}"/>`;
+    else g += `<rect class="g-solid${crit}" x="${x1}" y="${y - barH/2}" width="${Math.max(2, x2 - x1)}" height="${barH}" rx="2"/>`;
+    if (G.nums) { const tx = (a.slack > EPS ? xs(a.lf) : x2) + 4, right = tx + 34 > plotX + plotW;
+      g += `<text class="g-num" x="${right ? x1 - 4 : tx}" y="${y + 3.5}" text-anchor="${right ? 'end' : 'start'}">${fmt(a.es)}–${fmt(a.ef)}</text>`; }
+  });
+  const axY = top + plotH + 6;
+  for (let t = 0; t <= T; t++) {
+    const major = t % every === 0;
+    if (major || pxU >= 4) g += `<line class="g-tick" x1="${xs(t)}" y1="${axY}" x2="${xs(t)}" y2="${axY + (major ? 9 : 5)}"/>`;
+    if (major) g += `<text class="g-tnum" x="${xs(t)}" y="${axY + 10 + cfg.tick}">${t}</text>`;
+  }
+  const ly = axY + cfg.tick + 34;
+  g += `<text class="g-axis" x="${plotX + plotW/2}" y="${ly}">Time (in ${esc(state.unit || 'time')})</text>`;
+  const sw = (x, yb, cls) => G.bars === 'ibeam'
+    ? `<path class="g-bar${cls}" d="M${x},${yb - 4} H${x + 26} M${x},${yb - 9} V${yb + 1} M${x + 26},${yb - 9} V${yb + 1}"/>`
+    : `<rect class="g-solid${cls}" x="${x}" y="${yb - 9}" width="26" height="9" rx="2"/>`;
+  g += `${sw(8, ly, ' crit')}<text class="g-legend" x="40" y="${ly}">Critical</text>
+        ${sw(8, ly + 16, '')}<text class="g-legend" x="40" y="${ly + 16}">Has slack</text>
+        <path class="g-slack" d="M108,${ly + 12} H134"/><text class="g-legend" x="140" y="${ly + 16}">Slack</text>`;
+  const h2 = ly + 28;
+  box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" id="gantt-svg" width="${width}" height="${h2}" viewBox="0 0 ${width} ${h2}" role="img" aria-label="Gantt chart"><style>${style}</style><rect x="0" y="0" width="${width}" height="${h2}" fill="#fff"/>${g}</svg>`;
+}
+
+/* ================= slack table as a picture ================= */
+function tableSvg(res){
+  const u = state.unit || 'time', pert = state.mode === 'pert';
+  const longest = Math.max(11, ...res.acts.map(a => (a.raw.desc || '').length));
+  const descW = Math.min(330, Math.max(130, longest*6.9 + 16));
+  const cols = [['Activity', 66, 'c'], ['Description', descW, 'l'], [(pert ? 'tₑ' : 'Time') + ` (${u})`, 100, 'c'], ['Predecessors', 106, 'c'], ['ES', 44, 'c'], ['EF', 44, 'c'], ['LS', 44, 'c'], ['LF', 44, 'c'], ['Slack', 52, 'c'], ['Critical', 66, 'c']];
+  const rowH = 24, headH = 32, pad = 10, W = pad*2 + cols.reduce((s, c) => s + c[1], 0);
+  const xs = []; cols.reduce((x, c) => { xs.push(x); return x + c[1]; }, pad);
+  let y = pad, s = '';
+  cols.forEach((c, j) => { s += `<rect x="${xs[j]}" y="${y}" width="${c[1]}" height="${headH}" fill="#1f5673" stroke="#7f8c99"/><text x="${xs[j] + c[1]/2}" y="${y + 21}" text-anchor="middle" class="th">${esc(c[0])}</text>`; });
+  y += headH;
+  res.acts.forEach((a, i) => {
+    const vals = [a.id, a.raw.desc || '', fmt(a.dur), a.preds.join(', ') || '–', fmt(a.es), fmt(a.ef), fmt(a.ls), fmt(a.lf), fmt(a.slack), a.crit ? 'Yes' : 'No'];
+    cols.forEach((c, j) => {
+      const fill = j === 0 ? '#e8e8e8' : (i % 2 ? '#f6f8fa' : '#ffffff');
+      const cls = j === 0 ? 'td b' : j === 9 ? ('td b' + (a.crit ? ' red' : '')) : 'td';
+      const tx = c[2] === 'l' ? xs[j] + 7 : xs[j] + c[1]/2;
+      s += `<rect x="${xs[j]}" y="${y}" width="${c[1]}" height="${rowH}" fill="${fill}" stroke="#9aa5b1"/><text x="${tx}" y="${y + 16.5}" text-anchor="${c[2] === 'l' ? 'start' : 'middle'}" class="${cls}">${esc(vals[j])}</text>`;
+    });
+    y += rowH;
+  });
+  const total = res.acts.reduce((t, a) => t + a.t, 0);
+  s += `<rect x="${xs[0]}" y="${y}" width="${cols[0][1]}" height="${rowH}" fill="#e8e8e8" stroke="#9aa5b1"/><rect x="${xs[1]}" y="${y}" width="${cols[1][1]}" height="${rowH}" fill="#fff" stroke="#9aa5b1"/><text x="${xs[1] + cols[1][1] - 7}" y="${y + 16.5}" text-anchor="end" class="td b">Total Time Required</text><rect x="${xs[2]}" y="${y}" width="${cols[2][1]}" height="${rowH}" fill="#fff" stroke="#9aa5b1"/><text x="${xs[2] + cols[2][1]/2}" y="${y + 16.5}" text-anchor="middle" class="td b">${esc(fmt(total))}</text><rect x="${xs[3]}" y="${y}" width="${W - pad - xs[3]}" height="${rowH}" fill="#fff" stroke="#9aa5b1"/>`;
+  y += rowH + 22;
+  s += `<text x="${pad}" y="${y}" class="td b">Project completion time: ${esc(fmt(res.T))} ${esc(u)}</text>`;
+  res.paths.forEach(p => wrapLine('Critical path: Start – ' + p.join(' – ') + ' – Finish', W - 2*pad, 7.6).forEach(l => { y += 20; s += `<text x="${pad}" y="${y}" class="td b red">${esc(l)}</text>`; }));
+  y += pad + 4;
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="table-svg" width="${W}" height="${y}" viewBox="0 0 ${W} ${y}"><style>.th{font:bold 13px Arial,Helvetica,sans-serif;fill:#fff}.td{font:13px Arial,Helvetica,sans-serif;fill:#111}.b{font-weight:bold}.red{fill:${RED}}</style><rect width="${W}" height="${y}" fill="#fff"/>${s}</svg>`;
+}
+
+/* ================= copying out to Word ================= */
+// Method 1 works inside embedded pages where the newer clipboard permission is blocked.
+function legacyCopy(data){
+  let ok = false;
+  const ta = document.createElement('textarea');
+  ta.value = data['text/plain'] || ' '; ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  const prev = document.activeElement;
+  document.body.appendChild(ta); ta.select();
+  const h = e => { try { Object.entries(data).forEach(([k, v]) => e.clipboardData.setData(k, v)); e.preventDefault(); ok = true; } catch (err) { ok = false; } };
+  document.addEventListener('copy', h, true);
+  let ran = false; try { ran = document.execCommand('copy'); } catch (e) { ran = false; }
+  document.removeEventListener('copy', h, true);
+  ta.remove(); if (prev && prev.focus) try { prev.focus({ preventScroll: true }); } catch (e) {}
+  return ran && ok;
+}
+async function copyText(data){
+  if (legacyCopy(data)) return true;
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      const items = {}; Object.entries(data).forEach(([k, v]) => { items[k] = new Blob([v], { type: k }); });
+      await navigator.clipboard.write([new ClipboardItem(items)]); return true;
+    }
+  } catch (e) {}
+  try { if (navigator.clipboard && data['text/plain']) { await navigator.clipboard.writeText(data['text/plain']); return true; } } catch (e) {}
+  return false;
+}
+function svgToPng(svg){
+  return new Promise((resolve, reject) => {
+    const vb = svg.viewBox.baseVal, w = vb.width, h = vb.height;
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('width', w); clone.setAttribute('height', h);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const k = Math.min(4, Math.max(2, 2800 / w));
+        const cv = document.createElement('canvas'); cv.width = Math.round(w*k); cv.height = Math.round(h*k);
+        const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        const dataUrl = cv.toDataURL('image/png');
+        cv.toBlob(b => b ? resolve({ blob: b, dataUrl, w, h, url: URL.createObjectURL(b) }) : reject(new Error('no image')), 'image/png');
+      } catch (e) { reject(e); }
+    };
+    img.onerror = () => reject(new Error('render failed'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+  });
+}
+// Pictures are prepared in the background so the copy can happen the instant you click.
+const picCache = {};
+let picTimer = null;
+function schedulePictures(){
+  clearTimeout(picTimer);
+  picTimer = setTimeout(() => ['net-svg', 'gantt-svg', 'safe-net-svg', 'safe-gantt-svg'].forEach(id => {
+    const svg = document.getElementById(id); if (!svg) return;
+    const key = svg.outerHTML;
+    if (picCache[id] && picCache[id].key === key) return;
+    svgToPng(svg).then(p => { picCache[id] = Object.assign(p, { key }); }).catch(() => {});
+  }), 300);
+}
+async function copyPicture(svgId, outId, what, fileName){
+  const svg = document.getElementById(svgId), out = document.getElementById(outId);
+  if (!svg) { status('Nothing to copy yet.'); return; }
+  const key = svg.outerHTML;
+  let pic = picCache[svgId] && picCache[svgId].key === key ? picCache[svgId] : null;
+  let copied = false;
+  if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+    try {
+      const blob = pic ? pic.blob : svgToPng(svg).then(p => { picCache[svgId] = Object.assign(p, { key }); return p.blob; });
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true;
+    } catch (e) { copied = false; }
+  }
+  try { if (!pic) { pic = picCache[svgId] && picCache[svgId].key === key ? picCache[svgId] : Object.assign(await svgToPng(svg), { key }); picCache[svgId] = pic; } }
+  catch (e) { out.hidden = false; out.innerHTML = '<span>The picture could not be made in this browser. Take a screenshot instead.</span>'; return; }
+  if (!copied) copied = legacyCopy({ 'text/html': `<img src="${pic.dataUrl}" width="${Math.round(pic.w)}" height="${Math.round(pic.h)}" alt="${esc(what)}">` });
+  const wIn = svgId === 'gantt-svg' ? (state.g.page === 'portrait' ? 6.5 : 9) : svgId === 'table-svg' ? 6.5 : (state.layout === 'wide' || state.orient === 'landscape' ? 9 : 6.5);
+  out.hidden = false;
+  out.innerHTML = `<span>${copied ? `<b>Copied the ${esc(what)}.</b> In Word, click where it goes and paste (Ctrl+V or ⌘V), then set its width to ${wIn} in under Picture Format → Size.` : `<b>Your browser blocked the clipboard.</b>`} If nothing pastes, right-click the picture below and choose <b>Copy Image</b>, then paste that into Word.</span><div class="btns"><button type="button" class="btn" data-savepng="1">Save as PNG file</button><span class="sub">Then use Insert → Pictures in Word.</span></div><img src="${pic.url}" alt="${esc(what)}">`;
+  const sb = out.querySelector('[data-savepng]'); if (sb) sb.addEventListener('click', () => offerSave(fileName, pic.blob));
+  status(copied ? `Copied the ${what}.` : 'Picture ready. Right-click it to copy.');
+}
+function wordTableHTML(res){
+  const pert = state.mode === 'pert', u = state.unit || 'time';
+  const th = t => `<th style="background:#1f5673;color:#ffffff;font-weight:bold;border:1px solid #7f8c99;padding:4px 7px;text-align:center">${esc(t)}</th>`;
+  const td = (t, extra = '') => `<td style="border:1px solid #9aa5b1;padding:3px 7px;${extra}">${esc(t)}</td>`;
+  const head = ['Activity', 'Description', (pert ? 'tₑ' : 'Time') + ' (' + u + ')', 'Predecessors', 'ES', 'EF', 'LS', 'LF', 'Slack', 'Critical'];
+  const rows = res.acts.map(a => `<tr>${td(a.id, 'font-weight:bold;text-align:center;background:#e8e8e8')}${td(a.raw.desc || '')}${td(fmt(a.dur), 'text-align:center')}${td(a.preds.join(', ') || '–', 'text-align:center')}${
+    ['es','ef','ls','lf','slack'].map(k => td(fmt(a[k]), 'text-align:center')).join('')}${td(a.crit ? 'Yes' : 'No', 'text-align:center;font-weight:bold;' + (a.crit ? 'color:#d40000' : ''))}</tr>`).join('');
+  const total = res.acts.reduce((t, a) => t + a.t, 0);
+  const totalRow = `<tr>${td('', 'background:#e8e8e8')}${td('Total Time Required', 'font-weight:bold;text-align:right')}${td(fmt(total), 'text-align:center;font-weight:bold')}<td colspan="7" style="border:1px solid #9aa5b1"></td></tr>`;
+  return `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt"><tr>${head.map(th).join('')}</tr>${rows}${totalRow}</table>
+    <p style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><b>Project completion time:</b> ${esc(fmt(res.T))} ${esc(u)}<br><b style="color:#d40000">Critical path:</b> <span style="color:#d40000">${esc(res.paths.map(p => 'Start – ' + p.join(' – ') + ' – Finish').join('; '))}</span></p>`;
+}
+function tsvOf(res){
+  const pert = state.mode === 'pert';
+  const head = ['Activity','Description','Predecessors', ...(pert ? ['a','m','b','te','Variance'] : ['Time (' + state.unit + ')']), 'ES','EF','LS','LF','Slack','Free slack','Critical'];
+  const rows = res.acts.map(a => [a.id, a.raw.desc, a.preds.join(', ') || 'None', ...(pert ? [a.raw.a, a.raw.m, a.raw.b, fmt(a.dur), fmt(a.var)] : [a.raw.d]),
+    fmt(a.es), fmt(a.ef), fmt(a.ls), fmt(a.lf), fmt(a.slack), fmt(a.free), a.crit ? 'Yes' : 'No']);
+  return [head, ...rows, [], ['Project completion time', fmt(res.T) + ' ' + state.unit], ['Critical path', res.paths.map(p => p.join(' – ')).join(' | ')]].map(r => r.join('\t')).join('\n');
+}
+const ready = () => { const res = compute(); if (res.errors.length || !res.acts.length) { status('Fix the problem shown above before copying.'); return null; } return res; };
+$('#copy-word').addEventListener('click', async () => {
+  const res = ready(); if (!res) return;
+  const html = wordTableHTML(res), out = $('#table-out');
+  const copied = await copyText({ 'text/html': html, 'text/plain': tsvOf(res) });
+  out.hidden = false;
+  out.innerHTML = copied
+    ? '<span><b>Copied as a Word table.</b> In Word, click where it goes and paste. If it arrives as plain text, use Paste Special → HTML Format. If nothing pastes, select the table below with your mouse, copy it, and paste.</span><div class="tblprev">' + html + '</div>'
+    : '<span><b>Your browser blocked the clipboard.</b> Select the table below with your mouse, copy it, and paste it into Word.</span><div class="tblprev">' + html + '</div>';
+  status(copied ? 'Copied the table for Word.' : 'Table ready below. Select it and copy.');
+});
+$('#copy-excel').addEventListener('click', async () => {
+  const res = ready(); if (!res) return;
+  const tsv = tsvOf(res), out = $('#table-out');
+  const copied = await copyText({ 'text/plain': tsv });
+  out.hidden = false;
+  out.innerHTML = copied
+    ? '<span><b>Copied for Excel.</b> Click a cell in Excel or Google Sheets and paste.</span><div class="btns"><button type="button" class="btn" data-savecsv="1">Save as CSV file</button></div>'
+    : `<span><b>Your browser blocked the clipboard.</b> Click in the box, select all (Ctrl+A or ⌘A), copy, and paste into Excel. Or save it as a file.</span><div class="btns"><button type="button" class="btn" data-savecsv="1">Save as CSV file</button></div><textarea readonly style="min-height:120px">${esc(tsv)}</textarea>`;
+  const cb = out.querySelector('[data-savecsv]'); if (cb) cb.addEventListener('click', () => offerSave('activities-and-slack.csv', tsv.split('\n').map(r => r.split('\t').map(c => /[",]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c).join(',')).join('\n')));
+  status(copied ? 'Copied for Excel.' : 'Text ready below. Select it and copy.');
+});
+$('#pic-table').addEventListener('click', () => {
+  const res = ready(); if (!res) return;
+  $('#table-svg-holder').innerHTML = tableSvg(res);
+  copyPicture('table-svg', 'table-out', 'activity and slack table', 'slack-table.png');
+});
+$('#pic-net').addEventListener('click', () => copyPicture('net-svg', 'pic-net-out', 'network diagram', 'pert-cpm-network.png'));
+$('#pic-gantt').addEventListener('click', () => copyPicture('gantt-svg', 'pic-gantt-out', 'Gantt chart', 'gantt-chart.png'));
+$('#backup').addEventListener('click', async () => {
+  const code = JSON.stringify({ app: 'pert-cpm-builder', version: 4, name: store.projects[store.current].name, saved: new Date().toISOString(), state });
+  const out = $('#backup-out');
+  const copied = await copyText({ 'text/plain': code });
+  out.hidden = false;
+  out.innerHTML = copied
+    ? `<span><b>Backup code for “${esc(store.projects[store.current].name)}” copied.</b> Paste it into a text file or an email to yourself. To restore it, paste it into the box in step 2.</span>`
+    : `<span>Copying was blocked. Click in the box, select all (Ctrl+A or ⌘A) and copy:</span><textarea readonly style="min-height:90px">${esc(code)}</textarea>`;
+});
+
+/* ================= Safe Deadline: shifting resources from slack ================= */
+// A shift moves time from an activity that has slack (the donor) to one that is critical (the receiver),
+// at no added cost: the receiver gets shorter by that much, and the donor gets longer by the same amount.
+const NAVY = '#123f91';
+const CSIZE = { standard: 13, large: 15, xlarge: 17 };
+const HEX = /^#[0-9a-f]{6}$/i;
+const boxColor = () => HEX.test(state.safe.cbox || '') ? state.safe.cbox : NAVY;
+const textColor = () => HEX.test(state.safe.ctext || '') ? state.safe.ctext : '#ffffff';
+const unitOf = () => state.unit || 'weeks';
+const labelOf = () => (state.safe.label || '').trim() || 'Safe Deadline';
+const plural = (n, u) => Math.abs(n - 1) < EPS ? u.replace(/s$/, '') : u;
+const NUMWORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const joinAnd = list => list.length <= 1 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+function mergePaths(paths){
+  if (paths.length < 2 || !paths.every(p => p.length === paths[0].length)) return paths.map(p => p.join(' – '));
+  return [paths[0].map((_, k) => [...new Set(paths.map(p => p[k]))].join('/')).join(' – ')];
+}
+function safePlan(base){
+  const u = unitOf(), give = new Map(), recv = new Map(), checks = [];
+  const get = id => base.byId.get(String(id || '').trim().toUpperCase());
+  state.safe.shifts.forEach((s, i) => {
+    const f = get(s.from), t = get(s.to), w = num(s.w), c = { i, level: 'ok', msg: '' };
+    if (!f || !t) { c.level = 'bad'; c.msg = 'Choose both activities.'; checks.push(c); return; }
+    if (f === t) { c.level = 'bad'; c.msg = 'Choose two different activities.'; checks.push(c); return; }
+    if (!isFinite(w) || w <= 0) { c.level = 'bad'; c.msg = `Enter how many ${u} to shift.`; checks.push(c); return; }
+    const msgs = [];
+    const already = (give.get(f.id) || []).reduce((t, x) => t + x[1], 0);
+    if (w + already > f.slack + EPS) { c.level = 'bad'; msgs.push(already ? `${f.id} has ${fmt(f.slack)} ${plural(f.slack, u)} of slack and already lends ${fmt(already)}, so it can't give ${fmt(w)} more.` : `${f.id} has only ${fmt(f.slack)} ${plural(f.slack, u)} of slack, so it can't give ${fmt(w)}.`); }
+    if (t.t - w < 1 - EPS) { c.level = 'bad'; msgs.push(`That would leave ${t.id} with less than 1 ${plural(1, u)}.`); }
+    if (!(f.es < t.ef - EPS && t.es < f.lf - EPS)) { if (c.level === 'ok') c.level = 'warn'; msgs.push(`${f.id} and ${t.id} never run at the same time, so they can't share resources.`); }
+    if (!t.crit) { if (c.level === 'ok') c.level = 'warn'; msgs.push(`${t.id} isn't critical, so shortening it won't finish the project sooner.`); }
+    c.msg = msgs.join(' ') || `${f.id} runs at the same time as ${t.id} and stays within its ${fmt(f.slack)} ${plural(f.slack, u)} of slack.`;
+    checks.push(c);
+    (give.get(f.id) || give.set(f.id, []).get(f.id)).push([t.id, w]);
+    (recv.get(t.id) || recv.set(t.id, []).get(t.id)).push([f.id, w]);
+  });
+  const over = new Map(), roles = new Map();
+  new Set([...give.keys(), ...recv.keys()]).forEach(id => {
+    const g = (give.get(id) || []).reduce((s, x) => s + x[1], 0), r = (recv.get(id) || []).reduce((s, x) => s + x[1], 0);
+    over.set(id, Math.max(0, base.byId.get(id).t + g - r));
+    roles.set(id, g && r ? 'both' : g ? 'give' : 'recv');
+  });
+  return { over, roles, give, recv, checks };
+}
+function autoTexts(base, safe, plan){
+  const u = unitOf(), out = new Map();
+  plan.roles.forEach((role, id) => {
+    const a = base.byId.get(id), s = safe.byId.get(id);
+    const g = plan.give.get(id) || [], r = plan.recv.get(id) || [];
+    const gw = g.reduce((t, x) => t + x[1], 0), rw = r.reduce((t, x) => t + x[1], 0);
+    const from = joinAnd(r.map(x => x[0])), to = joinAnd(g.map(x => x[0]));
+    const slack = a.slack < EPS ? `${id} has no slack.` : `${id} has ${fmt(a.slack)} ${plural(a.slack, u)} of slack.`;
+    const change = `${fmt(a.t)} → ${fmt(s.t)} ${plural(s.t, u)}`;
+    if (role === 'recv') out.set(id, `${slack} It borrows ${fmt(rw)} ${plural(rw, u)} of resources from ${from}: ${change}.`);
+    else if (role === 'give') out.set(id, `${slack} It lends ${fmt(gw)} ${plural(gw, u)} of resources to ${to}: ${change}, ${fmt(s.slack)} ${plural(s.slack, u)} of slack left.`);
+    else out.set(id, `${id} lends ${fmt(gw)} ${plural(gw, u)} to ${to} and borrows ${fmt(rw)} from ${from}: ${change}.`);
+  });
+  const n = state.safe.shifts.length, saved = base.T - safe.T;
+  const newly = safe.acts.filter(a => a.crit && !plan.roles.has(a.id) && !base.byId.get(a.id).crit).map(a => a.id);
+  out.set('__summary', `${labelOf()}: ${fmt(safe.T)} ${u}, ${fmt(saved)} ${plural(saved, u)} sooner than the ${fmt(base.T)}-${u.replace(/s$/, '')} PERT/CPM Deadline, at no added cost.${newly.length ? ` ${joinAnd(newly)} ${newly.length > 1 ? 'are' : 'is'} now also critical.` : ''}`);
+  return out;
+}
+const textFor = (autos, id) => { const t = (state.safe.texts[id] || '').trim(); return t || autos.get(id) || ''; };
+function titleSvg(title, x, y, size){
+  if (!title) return '';
+  const m = title.match(/^(\s*attachment\s+[^:]+:)(.*)$/i);
+  return m
+    ? `<text x="${x}" y="${y}" style="font:bold ${size}px Arial,Helvetica,sans-serif;text-decoration:underline"><tspan fill="${NAVY}">${esc(m[1])}</tspan><tspan fill="#111">${esc(m[2])}</tspan></text>`
+    : `<text x="${x}" y="${y}" style="font:bold ${size}px Arial,Helvetica,sans-serif;text-decoration:underline;fill:#111">${esc(title)}</text>`;
+}
+function navyArrow(x1, y1, x2, y2){
+  const ang = Math.atan2(y2 - y1, x2 - x1), L = 13, Wd = 7, bx = x2 - L*Math.cos(ang), by = y2 - L*Math.sin(ang), px = -Math.sin(ang)*Wd, py = Math.cos(ang)*Wd;
+  const col = boxColor();
+  return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${col}" stroke-width="3.2"/><polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${(bx + px).toFixed(1)},${(by + py).toFixed(1)} ${(bx - px).toFixed(1)},${(by - py).toFixed(1)}" fill="${col}"/>`;
+}
+function calloutSvg(x, y, w, lines, lh, fs, pad){
+  return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w}" height="${(lines.length*lh + 2*pad - (lh - fs)).toFixed(1)}" fill="${boxColor()}" rx="2"/>` +
+    lines.map((l, k) => `<text x="${(x + pad).toFixed(1)}" y="${(y + pad + fs*0.85 + k*lh).toFixed(1)}" style="font:bold ${fs}px Arial,Helvetica,sans-serif;fill:${textColor()}">${esc(l)}</text>`).join('');
+}
+
+/* ---- Attachment 4 style: the network on the new schedule, with callouts ---- */
+function drawSafeNetwork(res, roles, texts, orient){
+  res.lv = levelsOf(res);
+  const D = SMALL, W = dimsW(D), H = dimsH(D), sp = { gx: 38, gy: 14, pad: 14 };
+  const FS = CSIZE[state.safe.csize] || 15, CW = 214 + (FS - 13)*16, LH = Math.round(FS*1.25), CP = 8, GAP = 10, ARROW = 24;
+  const title = state.safe.title.trim(), source = state.safe.source.trim(), titleH = title ? 44 : 0;
+  const rank = id => { const r = roles.get(id); if (r === 'give') return 1; if (r) return -1; const a = res.byId.get(id); return a && a.crit ? -0.4 : 0; };
+  const notes = [...roles.keys()].map(id => ({ id, text: texts.get(id), up: roles.get(id) !== 'give' }));
+  const sum = texts.get('__summary'); if (sum) notes.push({ id: '__F', text: sum, up: true });
+  notes.forEach(n => { n.lines = wrapLine(n.text, CW - 2*CP, FS*0.585); n.h = n.lines.length*LH + 2*CP - (LH - FS); });
+  const caps = w => {
+    const lines = [];
+    mergePaths(res.paths).forEach(p => wrapLine(labelOf() + ' Critical Path: Start – ' + p + ' – Finish', w - 32, 10.6).forEach(l => lines.push({ cls: 'pc-cap', t: l, h: 25 })));
+    if (source) wrapLine(source, w - 32, 6.4).forEach(l => lines.push({ cls: 'pc-src', t: l, h: 18 }));
+    return lines;
+  };
+  const plan = (starts, doOrder) => {
+    const lay = buildBands(res, starts, sp, doOrder, true, rank, D);
+    const { bands, info: ni, pos } = lay;
+    const per = bands.map(() => ({ up: [], down: [] }));
+    notes.forEach(n => { if (ni.has(n.id)) per[ni.get(n.id).band][n.up ? 'up' : 'down'].push(Object.assign({}, n)); });
+    const width = Math.max(lay.width, ...per.map(p => Math.max(p.up.length, p.down.length)*(CW + GAP) + 2*sp.pad));
+    let y = sp.pad + titleH;
+    bands.forEach((b, i) => {
+      const p = per[i];
+      p.upH = p.up.length ? Math.max(...p.up.map(c => c.h)) + ARROW : 0; p.upTop = y; y += p.upH;
+      b.top = y; y += b.h;
+      p.dnH = p.down.length ? Math.max(...p.down.map(c => c.h)) + ARROW : 0; p.dnTop = y + ARROW; y += p.dnH;
+      if (i < bands.length - 1) y += BANDGAP;
+    });
+    return { lay, per, width, netH: y + sp.pad };
+  };
+  const page = PAGE[orient]; let best = null;
+  enumerateStarts(res.lv.maxL, 3, starts => {
+    const p = plan(starts, false), h = p.netH + capHeight(caps(p.width));
+    const scale = Math.min(page.w / p.width, page.h / h), score = scale*(1 - 0.04*(starts.length - 1));
+    if (!best || score > best.score) best = { score, starts };
+  });
+  const P = plan(best.starts, true), { lay, per, width } = P, { bands, info: ni, chains, pos } = lay, { byId } = res;
+  const B = id => bands[ni.get(id).band];
+  const Y = id => { const b = B(id); return b.top + ((b.rows - 1)/2 + pos.get(id))*(H + sp.gy) + Math.max(H, MSH)/2; };
+  const X = id => { const n = ni.get(id), b = B(id); return n.kind === 'in' ? sp.pad : n.kind === 'out' ? b.outCx - CR : b.colX(n.col); };
+  const outX = id => { const k = ni.get(id).kind; return k === 'ms' ? X(id) + W/2 + MSW/2 : k === 'in' ? sp.pad + 2*CR : X(id) + W; };
+  const inX = id => { const k = ni.get(id).kind; return k === 'ms' ? X(id) + W/2 - MSW/2 : k === 'out' ? B(id).outCx - CR : X(id); };
+  const half = id => ni.get(id).kind === 'ms' ? MSH/2 : H/2;
+  const outs = [...ni.entries()].filter(([, n]) => n.kind === 'out').sort((a, b) => a[1].band - b[1].band || pos.get(a[0]) - pos.get(b[0]));
+  const renum = new Map(); outs.forEach(([, n]) => { if (!renum.has(n.n)) renum.set(n.n, renum.size + 1); });
+  ni.forEach(n => { if (n.kind === 'in' || n.kind === 'out') n.n = renum.get(n.n) ?? n.n; });
+  const arrow = ({ chain, c }) => {
+    const pts = [[outX(chain[0]), Y(chain[0])]];
+    chain.slice(1, -1).forEach(d => { pts.push([X(d), Y(d)], [X(d) + W, Y(d)]); });
+    const v = chain[chain.length - 1]; pts.push([inX(v), Y(v)]);
+    return arrowSvg(pts, c, false);
+  };
+  const node = id => {
+    const n = ni.get(id);
+    if (n.kind === 'dummy') return '';
+    if (n.kind === 'in' || n.kind === 'out') {
+      const cx = n.kind === 'in' ? sp.pad + CR : B(id).outCx, cy = Y(id);
+      return `<circle class="pc-conn${n.crit ? ' crit' : ''}" cx="${cx}" cy="${cy}" r="${CR}"/><text class="pc-ctext" x="${cx}" y="${cy + 4.5}" text-anchor="middle">${n.n}</text>`;
+    }
+    if (n.kind === 'ms') {
+      const cx = X(id) + W/2, y = Y(id);
+      return `<rect class="pc-ms${res.paths.length ? ' crit' : ''}" x="${cx - MSW/2}" y="${y - MSH/2}" width="${MSW}" height="${MSH}"/><text class="pc-mstext" x="${cx}" y="${y + 7}" text-anchor="middle">${id === '__S' ? 'Start' : 'Finish'}</text>`;
+    }
+    return boxSvg(byId.get(id), X(id), Y(id) - H/2, D, 4, true, { hiTime: roles.has(id) });
+  };
+  // Callouts: spread along each band, as close above (or below) their box as they fit
+  const place = (list, ) => {
+    list.forEach(c => { c.tx = X(c.id) + W/2; });
+    list.sort((a, b) => a.tx - b.tx);
+    let prev = sp.pad - GAP; list.forEach(c => { c.x = Math.max(c.tx - CW/2, prev + GAP, sp.pad); prev = c.x + CW; });
+    let next = width - sp.pad + GAP; for (let k = list.length - 1; k >= 0; k--) { const c = list[k]; if (c.x + CW > next - GAP) c.x = next - GAP - CW; next = c.x; }
+  };
+  let callouts = '';
+  bands.forEach((b, i) => {
+    const p = per[i]; place(p.up); place(p.down);
+    p.up.forEach(c => { c.y = p.upTop + p.upH - ARROW - c.h; const sx = Math.min(Math.max(c.tx, c.x + 18), c.x + CW - 18);
+      callouts += calloutSvg(c.x, c.y, CW, c.lines, LH, FS, CP) + navyArrow(sx, c.y + c.h, c.tx, Y(c.id) - half(c.id) - 3); });
+    p.down.forEach(c => { c.y = p.dnTop; const sx = Math.min(Math.max(c.tx, c.x + 18), c.x + CW - 18);
+      callouts += calloutSvg(c.x, c.y, CW, c.lines, LH, FS, CP) + navyArrow(sx, c.y, c.tx, Y(c.id) + half(c.id) + 3); });
+  });
+  const dividers = bands.slice(1).map(b => { const y = b.top - per[bands.indexOf(b)].upH - BANDGAP/2; return `<line class="pc-div" x1="10" y1="${y}" x2="${width - 10}" y2="${y}"/>`; }).join('');
+  const lines = caps(width), height = P.netH + capHeight(lines);
+  const body = `${titleSvg(title, 16, 30, 22)}<rect class="pc-bg" x="1" y="${titleH + 1}" width="${width - 2}" height="${P.netH - titleH - 2}"/>${dividers}
+    ${chains.filter(c => !c.c).map(arrow).join('')}${chains.filter(c => c.c).map(arrow).join('')}
+    ${[...ni.keys()].map(node).join('')}${callouts}${capSvg(lines, P.netH)}`;
+  return { body, width, height, font: 14.5 };
+}
+
+/* ---- 48-week style Gantt: the new schedule, with the slack use marked ---- */
+function drawSafeGantt(base, res, plan, texts, orient){
+  const G = state.g, idOnly = G.labels === 'id', u = unitOf();
+  const cfg = orient === 'portrait'
+    ? { total: 624, labelW: idOnly ? 40 : 172, rowH: 19, f: 9.5, chars: 30, tick: 8.5, CW: 168, cf: 9.2, lh: 11.6 }
+    : { total: 864, labelW: idOnly ? 44 : 236, rowH: 19, f: 10.5, chars: 40, tick: 9, CW: 214, cf: 10, lh: 12.6 };
+  const k = (CSIZE[state.safe.csize] || 15)/13; cfg.cf *= k; cfg.lh *= k; cfg.CW = Math.round(cfg.CW*(0.7 + 0.3*k));
+  const title = state.safe.gtitle.trim(), source = state.safe.source.trim(), titleH = title ? 32 : 0;
+  const rows = G.sort ? [...res.acts].sort((a, b) => a.es - b.es || a.i - b.i) : res.acts;
+  const T = Math.ceil(Math.max(res.T, base.T));
+  const top = titleH + 56, plotX = cfg.labelW, plotW = cfg.total - cfg.labelW - cfg.CW - 26, colX = plotX + plotW + 18;
+  const pxU = (plotW - 12)/T, xs = v => plotX + 6 + v*pxU, plotH = rows.length*cfg.rowH + 8;
+  const rowY = k => top + 4 + k*cfg.rowH + cfg.rowH/2;
+  const every = pxU >= 18 ? 1 : pxU >= 9 ? 2 : pxU >= 4 ? 4 : 10;
+  const [bg, grid] = GBG[G.bg] || GBG.tan, barH = Math.max(7, cfg.rowH*0.52);
+  let g = `<defs>
+    <pattern id="sg-extra" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="5" height="5" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${NAVY}" stroke-width="2.6"/></pattern>
+    <pattern id="sg-saved" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(-45)"><rect width="5" height="5" fill="#fde8e6"/><line x1="0" y1="0" x2="0" y2="5" stroke="#e58a84" stroke-width="1.4"/></pattern></defs>
+    ${titleSvg(title, 8, 22, 17)}
+    <text x="8" y="${top - 8}" style="font:bold ${cfg.f + 1}px Arial,Helvetica,sans-serif;fill:#222">${idOnly ? 'ID' : 'Activity'}</text>
+    <rect x="${plotX}" y="${top}" width="${plotW}" height="${plotH}" fill="${bg}" stroke="#222" stroke-width="1.3"/>`;
+  rows.forEach((a, k) => { if (k % 2) g += `<rect x="${plotX + 1}" y="${top + 4 + k*cfg.rowH}" width="${plotW - 2}" height="${cfg.rowH}" fill="#000" opacity=".045"/>`; });
+  for (let t = 0; t <= T; t += every) g += `<line x1="${xs(t)}" y1="${top + 1}" x2="${xs(t)}" y2="${top + plotH - 1}" stroke="${grid}" stroke-width=".7"/><text x="${xs(t)}" y="${top - 6}" text-anchor="middle" style="font:${cfg.tick}px Arial,Helvetica,sans-serif;fill:#222">${t}</text>`;
+  // Deadline lines
+  g += `<line x1="${xs(base.T)}" y1="${top - 40}" x2="${xs(base.T)}" y2="${top + plotH}" stroke="#555" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <text x="${xs(base.T) - 4}" y="${top - 32}" text-anchor="end" style="font:bold ${cfg.f}px Arial,Helvetica,sans-serif;fill:#444">PERT/CPM Deadline: ${fmt(base.T)}</text>
+    <line x1="${xs(res.T)}" y1="${top - 26}" x2="${xs(res.T)}" y2="${top + plotH}" stroke="${NAVY}" stroke-width="2.4"/>
+    <text x="${xs(res.T) - 4}" y="${top - 18}" text-anchor="end" style="font:bold ${cfg.f}px Arial,Helvetica,sans-serif;fill:${NAVY}">${esc(labelOf())}: ${fmt(res.T)}</text>`;
+  const ends = new Map();
+  rows.forEach((a, k) => {
+    const y = rowY(k), role = plan.roles.get(a.id), crit = a.crit, b0 = base.byId.get(a.id);
+    const label = idOnly ? a.id : `${a.id}  ${a.raw.desc || ''}`.trim();
+    g += `<text x="8" y="${y + cfg.f*0.35}" style="font:${crit ? 'bold ' : ''}${cfg.f}px Arial,Helvetica,sans-serif;fill:${crit ? RED : '#222'}">${esc(label.length > cfg.chars ? label.slice(0, cfg.chars - 1) + '…' : label)}</text>`;
+    const x1 = xs(a.es), x2 = xs(a.ef), fill = crit ? RED : '#3a3f47';
+    let end = x2;
+    if (a.slack > EPS) { g += `<path d="M${x2},${y} H${xs(a.lf)} M${xs(a.lf)},${y - 3} V${y + 3}" stroke="#4d4d4d" stroke-width="1.3" stroke-dasharray="3 3" fill="none"/>`; end = xs(a.lf); }
+    const extra = role ? a.t - b0.t : 0;
+    if (extra > EPS) {
+      const xm = xs(a.ef - extra);
+      g += `<rect x="${x1}" y="${y - barH/2}" width="${Math.max(1, xm - x1)}" height="${barH}" fill="${fill}"/><rect x="${xm}" y="${y - barH/2}" width="${x2 - xm}" height="${barH}" fill="url(#sg-extra)" stroke="${NAVY}" stroke-width="1.2"/>`;
+    } else {
+      g += `<rect x="${x1}" y="${y - barH/2}" width="${Math.max(2, x2 - x1)}" height="${barH}" fill="${fill}" rx="1.5"/>`;
+      if (extra < -EPS) { const xg = xs(a.ef - extra); g += `<rect x="${x2}" y="${y - barH/2}" width="${xg - x2}" height="${barH}" fill="url(#sg-saved)" stroke="${RED}" stroke-width="1.2" stroke-dasharray="3 2"/>`; end = Math.max(end, xg); }
+    }
+    if (G.nums) g += `<text x="${end + 4}" y="${y + 3.5}" style="font:${cfg.f - 1.5}px Arial,Helvetica,sans-serif;fill:#333">${fmt(a.es)}–${fmt(a.ef)}</text>`;
+    ends.set(a.id, { y, x: end + (G.nums ? 34 : 4) });
+  });
+  // Callouts in a column at the right, each as near its row as it fits, with an arrow to the bar
+  const notes = [{ id: '__summary', ty: top - 22, tx: xs(res.T) + 3 }];
+  plan.roles.forEach((r, id) => { const e = ends.get(id); if (e) notes.push({ id, ty: e.y, tx: Math.min(e.x, colX - 8) }); });
+  const pad = 7; let prev = titleH + 4, cg = '';
+  notes.forEach(n => { n.lines = wrapLine(texts.get(n.id) || '', cfg.CW - 2*pad, cfg.cf*0.56); n.h = n.lines.length*cfg.lh + 2*pad - (cfg.lh - cfg.cf); });
+  notes.slice(1).sort((a, b) => a.ty - b.ty);
+  const ordered = [notes[0], ...notes.slice(1).sort((a, b) => a.ty - b.ty)];
+  ordered.forEach(n => { n.y = Math.max(n.ty - n.h/2, prev + 6); prev = n.y + n.h; });
+  ordered.forEach(n => {
+    const sy = Math.min(Math.max(n.ty, n.y + 8), n.y + n.h - 8);
+    cg += calloutSvg(colX, n.y, cfg.CW, n.lines, cfg.lh, cfg.cf, pad) + navyArrow(colX, sy, n.tx + 2, n.ty);
+  });
+  const axY = top + plotH + 6;
+  for (let t = 0; t <= T; t++) { const major = t % every === 0; if (major || pxU >= 4) g += `<line x1="${xs(t)}" y1="${axY}" x2="${xs(t)}" y2="${axY + (major ? 9 : 5)}" stroke="#222" stroke-width="1.1"/>`;
+    if (major) g += `<text x="${xs(t)}" y="${axY + 10 + cfg.tick}" text-anchor="middle" style="font:${cfg.tick}px Arial,Helvetica,sans-serif;fill:#222">${t}</text>`; }
+  let ly = axY + cfg.tick + 30;
+  g += `<text x="${plotX + plotW/2}" y="${ly}" text-anchor="middle" style="font:bold ${cfg.f + 0.5}px Arial,Helvetica,sans-serif;fill:#222">Time (in ${esc(u)})</text>`;
+  ly = Math.max(ly + 22, prev + 24);
+  const lf = `font:${cfg.f}px Arial,Helvetica,sans-serif;fill:#222`;
+  const keys = [
+    [`<rect x="0" y="-8" width="24" height="9" fill="${RED}"/>`, 'Critical'],
+    [`<rect x="0" y="-8" width="24" height="9" fill="#3a3f47"/>`, 'Has slack'],
+    [`<path d="M0,-3.5 H24" stroke="#4d4d4d" stroke-width="1.3" stroke-dasharray="3 3"/>`, 'Slack left'],
+    [`<rect x="0" y="-8" width="24" height="9" fill="url(#sg-extra)" stroke="${NAVY}" stroke-width="1.2"/>`, `Extra ${u} from shifting resources`],
+    [`<rect x="0" y="-8" width="24" height="9" fill="url(#sg-saved)" stroke="${RED}" stroke-width="1.2" stroke-dasharray="3 2"/>`, `${u.charAt(0).toUpperCase() + u.slice(1)} saved`]
+  ];
+  let lx = 8;
+  keys.forEach(([sym, txt]) => { const w = 32 + txt.length*cfg.f*0.52 + 16; if (lx + w > cfg.total - 8) { lx = 8; ly += 18; } g += `<g transform="translate(${lx},${ly})">${sym}<text x="30" y="0" style="${lf}">${esc(txt)}</text></g>`; lx += w; });
+  ly += 12;
+  if (source) wrapLine(source, cfg.total - 16, cfg.f*0.5).forEach(l => { ly += 16; g += `<text x="8" y="${ly}" style="font:italic ${cfg.f}px Arial,Helvetica,sans-serif;fill:#444">${esc(l)}</text>`; });
+  const h = Math.max(ly + 14, prev + 10);
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="safe-gantt-svg" width="${cfg.total}" height="${h}" viewBox="0 0 ${cfg.total} ${h}" role="img" aria-label="Safe Deadline Gantt chart"><rect width="${cfg.total}" height="${h}" fill="#fff"/>${g}${cg}</svg>`;
+}
+
+/* ---- the new schedule as a table (like the CPM analysis table, with before-and-after columns) ---- */
+let lastSafe = null;
+function safeTableSvg(base, safe){
+  const u = unitOf();
+  const longest = Math.max(11, ...safe.acts.map(a => (a.raw.desc || '').length));
+  const descW = Math.min(310, Math.max(130, longest*6.9 + 16));
+  const cols = [['Activity', 62, 'c'], ['Description', descW, 'l'], ['Time before', 76, 'c'], ['New time', 70, 'c'], ['Predecessors', 100, 'c'], ['ES', 40, 'c'], ['EF', 40, 'c'], ['LS', 40, 'c'], ['LF', 40, 'c'], ['Slack', 50, 'c'], ['Slack before', 78, 'c'], ['Critical', 62, 'c']];
+  const rowH = 24, headH = 32, pad = 10, W = pad*2 + cols.reduce((s, c) => s + c[1], 0);
+  const xs = []; cols.reduce((x, c) => { xs.push(x); return x + c[1]; }, pad);
+  let y = pad, s = '';
+  cols.forEach((c, j) => { s += `<rect x="${xs[j]}" y="${y}" width="${c[1]}" height="${headH}" fill="#1f5673" stroke="#7f8c99"/><text x="${xs[j] + c[1]/2}" y="${y + 21}" text-anchor="middle" class="th">${esc(c[0])}</text>`; });
+  y += headH;
+  safe.acts.forEach((a, i) => {
+    const b = base.byId.get(a.id), changed = Math.abs(b.t - a.t) > EPS;
+    const vals = [a.id, a.raw.desc || '', fmt(b.t), fmt(a.t), a.preds.join(', ') || '–', fmt(a.es), fmt(a.ef), fmt(a.ls), fmt(a.lf), fmt(a.slack), fmt(b.slack), a.crit ? 'Yes' : 'No'];
+    cols.forEach((c, j) => {
+      const fill = j === 0 ? '#e8e8e8' : (changed && j === 3) ? '#cfdcf3' : (i % 2 ? '#f6f8fa' : '#ffffff');
+      const cls = j === 0 ? 'td b' : j === 11 ? ('td b' + (a.crit ? ' red' : '')) : (changed && j === 3) ? 'td b' : 'td';
+      const tx = c[2] === 'l' ? xs[j] + 7 : xs[j] + c[1]/2;
+      s += `<rect x="${xs[j]}" y="${y}" width="${c[1]}" height="${rowH}" fill="${fill}" stroke="#9aa5b1"/><text x="${tx}" y="${y + 16.5}" text-anchor="${c[2] === 'l' ? 'start' : 'middle'}" class="${cls}">${esc(vals[j])}</text>`;
+    });
+    y += rowH;
+  });
+  y += 22;
+  s += `<text x="${pad}" y="${y}" class="td b">${esc(labelOf())}: ${esc(fmt(safe.T))} ${esc(u)} (PERT/CPM Deadline: ${esc(fmt(base.T))} ${esc(u)}). New times are shaded blue.</text>`;
+  mergePaths(safe.paths).forEach(p => wrapLine('Critical path: Start – ' + p + ' – Finish', W - 2*pad, 7.6).forEach(l => { y += 20; s += `<text x="${pad}" y="${y}" class="td b red">${esc(l)}</text>`; }));
+  const src = state.safe.source.trim();
+  if (src) wrapLine(src, W - 2*pad, 6.4).forEach(l => { y += 18; s += `<text x="${pad}" y="${y}" class="td i">${esc(l)}</text>`; });
+  y += pad + 4;
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="safe-table-svg" width="${W}" height="${y}" viewBox="0 0 ${W} ${y}"><style>.th{font:bold 13px Arial,Helvetica,sans-serif;fill:#fff}.td{font:13px Arial,Helvetica,sans-serif;fill:#111}.b{font-weight:bold}.i{font-style:italic;fill:#444}.red{fill:${RED}}</style><rect width="${W}" height="${y}" fill="#fff"/>${s}</svg>`;
+}
+function safeTableHTML(base, safe){
+  const u = unitOf();
+  const th = t => `<th style="background:#1f5673;color:#ffffff;font-weight:bold;border:1px solid #7f8c99;padding:4px 6px;text-align:center">${esc(t)}</th>`;
+  const td = (t, extra = '') => `<td style="border:1px solid #9aa5b1;padding:3px 6px;text-align:center;${extra}">${esc(t)}</td>`;
+  const head = ['Activity', 'Description', `Time before (${u})`, `New time (${u})`, 'Predecessors', 'ES', 'EF', 'LS', 'LF', 'Slack', 'Slack before', 'Critical'];
+  const rows = safe.acts.map(a => { const b = base.byId.get(a.id), ch = Math.abs(b.t - a.t) > EPS;
+    return `<tr>${td(a.id, 'font-weight:bold;background:#e8e8e8')}${td(a.raw.desc || '', 'text-align:left')}${td(fmt(b.t))}${td(fmt(a.t), ch ? 'background:#cfdcf3;font-weight:bold' : '')}${td(a.preds.join(', ') || '–')}${
+      ['es', 'ef', 'ls', 'lf', 'slack'].map(k => td(fmt(a[k]))).join('')}${td(fmt(b.slack))}${td(a.crit ? 'Yes' : 'No', 'font-weight:bold;' + (a.crit ? 'color:#d40000' : ''))}</tr>`; }).join('');
+  const src = state.safe.source.trim();
+  return `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:10.5pt"><tr>${head.map(th).join('')}</tr>${rows}</table>
+    <p style="font-family:Calibri,Arial,sans-serif;font-size:11pt"><b>${esc(labelOf())}:</b> ${esc(fmt(safe.T))} ${esc(u)} (PERT/CPM Deadline: ${esc(fmt(base.T))} ${esc(u)})<br><b style="color:#d40000">Critical path:</b> <span style="color:#d40000">${esc(mergePaths(safe.paths).map(p => 'Start – ' + p + ' – Finish').join('; '))}</span>${src ? `<br><i>${esc(src)}</i>` : ''}</p>`;
+}
+
+/* ---- the Safe Deadline section on the page ---- */
+let calloutKey = '';
+function buildSafeEditor(){
+  const ids = state.acts.map(a => String(a.id).trim().toUpperCase()).filter(Boolean);
+  const opts = sel => '<option value="">Choose…</option>' + ids.map(id => `<option value="${esc(id)}"${id === String(sel || '').toUpperCase() ? ' selected' : ''}>${esc(id)}</option>`).join('');
+  $('#shift-body').innerHTML = state.safe.shifts.length ? state.safe.shifts.map((s, i) => `<tr>
+      <td><select id="sh-${i}-from" data-si="${i}" data-sf="from" aria-label="Shift ${i + 1}: from">${opts(s.from)}</select></td>
+      <td><select id="sh-${i}-to" data-si="${i}" data-sf="to" aria-label="Shift ${i + 1}: to">${opts(s.to)}</select></td>
+      <td><input type="number" id="sh-${i}-w" data-si="${i}" data-sf="w" min="0" step="any" value="${esc(s.w)}" aria-label="Shift ${i + 1}: how much" style="width:72px;text-align:right"></td>
+      <td id="sh-${i}-chk" style="white-space:normal;min-width:260px"></td>
+      <td><button type="button" class="del" data-sdel="${i}" aria-label="Remove shift ${i + 1}">×</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="sub">No shifts yet. Press “Add a shift”.</td></tr>';
+  $('#cbox').value = boxColor(); $('#ctext').value = textColor(); $('#cpreset').value = '';
+  $('#safe-label').value = state.safe.label; $('#safe-title').value = state.safe.title; $('#safe-gtitle').value = state.safe.gtitle; $('#safe-source').value = state.safe.source;
+  document.querySelectorAll('[data-sorient]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sorient === state.safe.orient)));
+  document.querySelectorAll('[data-csize]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.csize === state.safe.csize)));
+  document.querySelectorAll('[data-sgorient]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sgorient === state.safe.gorient)));
+  calloutKey = '';
+}
+function renderSafe(base){
+  const out = $('#safe-results'), ban = $('#safe-banners');
+  const show = (html, hideResults) => { ban.innerHTML = html; out.hidden = !!hideResults; };
+  lastSafe = null;
+  if (base.errors.length || !base.acts.length) return show('<div class="banner info">This section works once the project above can be calculated.</div>', true);
+  if (state.mode !== 'cpm') return show('<div class="banner info">Resource shifts use single activity times. Switch <b>Method</b> to CPM at the top to use this section.</div>', true);
+  const plan = safePlan(base);
+  plan.checks.forEach(c => { const el = document.getElementById(`sh-${c.i}-chk`); if (el) el.innerHTML = `<span style="color:var(--${c.level === 'ok' ? 'good' : c.level === 'warn' ? 'warn' : 'bad'})">${c.level === 'ok' ? '✓ ' : c.level === 'warn' ? '! ' : '✗ '}${esc(c.msg)}</span>`; });
+  if (!plan.roles.size) { renderIdeas(base, base); return show(state.safe.shifts.length ? '<div class="banner warn">Finish choosing the shifts above to see the new schedule.</div>' : '', true); }
+  const safe = compute(plan.over);
+  renderIdeas(safe.errors.length ? base : safe, base);
+  if (safe.errors.length) return show(`<div class="banner bad">${esc(safe.errors[0])}</div>`, true);
+  const u = unitOf(), saved = base.T - safe.T, bad = plan.checks.filter(c => c.level === 'bad').length;
+  show((bad ? `<div class="banner bad"><b>${bad} shift${bad > 1 ? 's break' : ' breaks'} a rule</b>, marked ✗ above. The charts still show the result, but fix ${bad > 1 ? 'them' : 'it'} before using them.</div>` : '') +
+    (saved < EPS ? `<div class="banner warn"><b>These shifts don't shorten the project.</b> Only shortening critical activities brings the deadline in.</div>` : ''), false);
+  const autos = autoTexts(base, safe, plan), texts = new Map();
+  // Keep "3 → 2 weeks" together on one line inside a callout
+  [...plan.roles.keys(), '__summary'].forEach(id => texts.set(id, textFor(autos, id).replace(/ → /g, '\u00a0→\u00a0')));
+  $('#safe-summary').innerHTML = `
+    <div class="tile"><span class="lbl">PERT/CPM Deadline</span><span class="big">${fmt(base.T)} <small>${esc(u)}</small></span><span class="sub">Before shifting</span></div>
+    <div class="tile"><span class="lbl">${esc(labelOf())}</span><span class="big">${fmt(safe.T)} <small>${esc(u)}</small></span><span class="sub">${saved > EPS ? `${fmt(saved)} ${esc(plural(saved, u))} sooner` : 'No time saved'}</span></div>
+    <div class="tile wide"><span class="lbl">New critical path</span>${mergePaths(safe.paths).map(p => `<div class="path">${esc(p)}</div>`).join('')}</div>`;
+  const key = [...plan.roles.keys()].join(',');
+  if (key !== calloutKey) {
+    calloutKey = key;
+    $('#callout-edit').innerHTML = [...plan.roles.keys(), '__summary'].map(id => `<div class="field" style="margin-top:8px"><label for="ct-${id}">${id === '__summary' ? 'Summary box (next to Finish)' : `${esc(id)} · ${plan.roles.get(id) === 'give' ? 'gives resources' : plan.roles.get(id) === 'recv' ? 'receives resources' : 'gives and receives'}`}</label><textarea id="ct-${id}" data-ct="${id}" style="min-height:58px;font-family:var(--font-body)">${esc(state.safe.texts[id] || '')}</textarea></div>`).join('');
+  }
+  [...plan.roles.keys(), '__summary'].forEach(id => { const el = document.getElementById('ct-' + id); if (el) el.placeholder = autos.get(id) || ''; });
+  const orient = state.safe.orient, nw = drawSafeNetwork(safe, plan.roles, texts, orient);
+  const scale = Math.min(PAGE[orient].w/nw.width, PAGE[orient].h/nw.height), dispW = state.fit ? nw.width : nw.width*scale;
+  $('#safe-net-wrap').classList.toggle('fit', !!state.fit); $('#safe-net-wrap').classList.toggle('page', !state.fit);
+  $('#safe-net').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" id="safe-net-svg" width="${dispW.toFixed(0)}" height="${(dispW*nw.height/nw.width).toFixed(0)}" viewBox="0 0 ${nw.width.toFixed(1)} ${nw.height.toFixed(1)}" role="img" aria-label="Safe Deadline network diagram"><style>${NET_STYLE}</style><rect width="${nw.width}" height="${nw.height}" fill="#fff"/>${nw.body}</svg>`;
+  $('#safe-net-info').innerHTML = `Sized for a ${orient} Letter page. Box text prints at about <b>${(14.5*0.75*scale).toFixed(1)} pt</b> and callout text at about <b>${((CSIZE[state.safe.csize] || 15)*0.75*scale).toFixed(1)} pt</b>.${state.fit ? '' : ' Shown at its printed size.'}`;
+  $('#safe-gantt-wrap').classList.toggle('fit', !!state.fit); $('#safe-gantt-wrap').classList.toggle('page', !state.fit);
+  $('#safe-gantt').innerHTML = drawSafeGantt(base, safe, plan, texts, state.safe.gorient);
+  lastSafe = { base, safe };
+}
+function renderIdeas(cur, base){
+  const u = unitOf(), have = new Set(state.safe.shifts.map(s => String(s.from).toUpperCase() + '>' + String(s.to).toUpperCase()));
+  const grp = id => id.replace(/\d+$/, '');
+  const list = [];
+  cur.acts.filter(t => t.crit && t.t > 1 + EPS).forEach(t => cur.acts.filter(f => f.slack > EPS).forEach(f => {
+    if (!(f.es < t.ef - EPS && t.es < f.lf - EPS) || have.has(f.id + '>' + t.id)) return;
+    list.push({ f, t, same: grp(f.id) === grp(t.id) && /\d$/.test(f.id), max: Math.min(f.slack, t.t - 1) });
+  }));
+  list.sort((a, b) => (b.same - a.same) || (b.max - a.max) || a.t.es - b.t.es);
+  $('#ideas-body').innerHTML = list.length ? list.slice(0, 15).map(x => `<tr><td><b>${esc(x.f.id)}</b> ${esc(x.f.raw.desc || '')} <span class="sub">(${fmt(x.f.slack)} ${esc(plural(x.f.slack, u))} of slack)</span></td><td><b>${esc(x.t.id)}</b> ${esc(x.t.raw.desc || '')}</td><td>${x.same ? 'Yes' : '–'}</td><td class="o">${fmt(x.max)} ${esc(plural(x.max, u))}</td><td><button type="button" class="btn" data-idea="${esc(x.f.id)}>${esc(x.t.id)}">Add</button></td></tr>`).join('')
+    : '<tr><td colspan="5" class="sub">No more pairs pass the timing and slack tests.</td></tr>';
+}
+function wireSafe(){
+  $('#ideas-body').addEventListener('click', e => { const b = e.target.closest('[data-idea]'); if (!b) return; const [from, to] = b.dataset.idea.split('>'); state.safe.shifts.push({ from, to, w: '1' }); buildSafeEditor(); update(); status(`Added ${from} → ${to}. Adjust how much in the shifts table.`); });
+  $('#add-shift').addEventListener('click', () => { state.safe.shifts.push({ from: '', to: '', w: '1' }); buildSafeEditor(); update(); });
+  $('#shift-body').addEventListener('change', e => { const t = e.target, i = t.dataset.si; if (i == null) return; state.safe.shifts[+i][t.dataset.sf] = t.value; update(); });
+  $('#shift-body').addEventListener('input', e => { const t = e.target; if (t.dataset.sf !== 'w') return; state.safe.shifts[+t.dataset.si].w = t.value; update(); });
+  $('#shift-body').addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b) return; state.safe.shifts.splice(+b.dataset.sdel, 1); buildSafeEditor(); update(); });
+  $('#callout-edit').addEventListener('input', e => { const t = e.target; if (!t.dataset.ct) return; state.safe.texts[t.dataset.ct] = t.value; update(); });
+  $('#cbox').addEventListener('input', e => { state.safe.cbox = e.target.value; update(); });
+  $('#ctext').addEventListener('input', e => { state.safe.ctext = e.target.value; update(); });
+  $('#cpreset').addEventListener('change', e => { if (!e.target.value) return; const [bx, tx] = e.target.value.split('|'); state.safe.cbox = bx; state.safe.ctext = tx; buildSafeEditor(); update(); });
+  $('#ccol-reset').addEventListener('click', () => { state.safe.cbox = '#123f91'; state.safe.ctext = '#ffffff'; buildSafeEditor(); update(); });
+  let lastLabel = labelOf();
+  $('#safe-label').addEventListener('input', e => {
+    state.safe.label = e.target.value; const nu = labelOf();
+    if (nu !== lastLabel) {
+      const swap = t => String(t || '').split(lastLabel).join(nu);
+      state.safe.title = swap(state.safe.title); state.safe.gtitle = swap(state.safe.gtitle);
+      Object.keys(state.safe.texts).forEach(k => { state.safe.texts[k] = swap(state.safe.texts[k]); });
+      $('#safe-title').value = state.safe.title; $('#safe-gtitle').value = state.safe.gtitle;
+      document.querySelectorAll('[data-ct]').forEach(el => { el.value = state.safe.texts[el.dataset.ct] || ''; });
+      lastLabel = nu;
+    }
+    update();
+  });
+  ['title', 'gtitle', 'source'].forEach(k => $('#safe-' + k).addEventListener('input', e => { state.safe[k] = e.target.value; update(); }));
+  document.querySelectorAll('[data-sorient]').forEach(b => b.addEventListener('click', () => { state.safe.orient = b.dataset.sorient; buildSafeEditor(); update(); }));
+  document.querySelectorAll('[data-csize]').forEach(b => b.addEventListener('click', () => { state.safe.csize = b.dataset.csize; buildSafeEditor(); update(); }));
+  document.querySelectorAll('[data-sgorient]').forEach(b => b.addEventListener('click', () => { state.safe.gorient = b.dataset.sgorient; buildSafeEditor(); update(); }));
+  $('#copy-safe-word').addEventListener('click', async () => {
+    if (!lastSafe) { status('Add at least one shift first.'); return; }
+    const html = safeTableHTML(lastSafe.base, lastSafe.safe), out = $('#safe-table-out');
+    const copied = await copyText({ 'text/html': html, 'text/plain': lastSafe.safe.acts.map(a => [a.id, a.raw.desc, fmt(lastSafe.base.byId.get(a.id).t), fmt(a.t), fmt(a.es), fmt(a.ef), fmt(a.ls), fmt(a.lf), fmt(a.slack)].join('\t')).join('\n') });
+    out.hidden = false;
+    out.innerHTML = (copied ? '<span><b>Copied as a Word table.</b> In Word, click where it goes and paste. If nothing pastes, select the table below, copy it and paste.</span>' : '<span><b>Your browser blocked the clipboard.</b> Select the table below, copy it and paste it into Word.</span>') + '<div class="tblprev">' + html + '</div>';
+    status(copied ? 'Copied the new schedule table.' : 'Table ready below. Select it and copy.');
+  });
+  $('#pic-safe-table').addEventListener('click', () => {
+    if (!lastSafe) { status('Add at least one shift first.'); return; }
+    $('#table-svg-holder').innerHTML = safeTableSvg(lastSafe.base, lastSafe.safe);
+    copyPicture('safe-table-svg', 'safe-table-out', 'new schedule table', 'new-schedule-table.png');
+  });
+  $('#pic-safe-net').addEventListener('click', () => copyPicture('safe-net-svg', 'pic-safe-net-out', labelOf() + ' network diagram', 'shortened-schedule-network.png'));
+  $('#pic-safe-gantt').addEventListener('click', () => copyPicture('safe-gantt-svg', 'pic-safe-gantt-out', labelOf() + ' Gantt chart', 'shortened-schedule-gantt.png'));
+}
+
+/* ================= formulas, with examples from the current project ================= */
+function renderFormulas(res){
+  const u = esc(unitOf()), el = $('#formulas-body');
+  const f = (lbl, body) => `<div style="margin-top:10px"><h3>${lbl}</h3><div style="margin-top:2px">${body}</div></div>`;
+  const ex = t => `<div class="sub" style="margin-top:3px">Example from this project: ${t}</div>`;
+  let fwd = '', bwd = '', slk = '', pert = '';
+  if (!res.errors.length && res.acts.length) {
+    const byId = res.byId;
+    const a = res.acts.find(x => x.preds.length > 1) || res.acts.find(x => x.preds.length);
+    if (a) fwd = ex(`<b>${esc(a.id)}</b> comes after ${a.preds.map(p => `${esc(p)} (EF ${fmt(byId.get(p).ef)})`).join(' and ')}, so ES = ${fmt(a.es)}, and EF = ${fmt(a.es)} + ${fmt(a.t)} = ${fmt(a.ef)}.`);
+    const b = res.acts.find(x => x.succs.length > 1) || res.acts.find(x => x.succs.length);
+    if (b) bwd = ex(`<b>${esc(b.id)}</b> comes before ${b.succs.map(s => `${esc(s)} (LS ${fmt(byId.get(s).ls)})`).join(', ')}, so LF = ${fmt(b.lf)}, and LS = ${fmt(b.lf)} − ${fmt(b.t)} = ${fmt(b.ls)}.`);
+    const c = res.acts.find(x => x.slack > EPS);
+    if (c) slk = ex(`<b>${esc(c.id)}</b>: slack = LS ${fmt(c.ls)} − ES ${fmt(c.es)} = ${fmt(c.slack)} ${esc(plural(c.slack, unitOf()))}, so it is not critical. The project takes ${fmt(res.T)} ${u}, the largest EF.`);
+    const d = state.mode === 'pert' ? res.acts.find(x => !x.missing) : null;
+    pert = d ? ex(`<b>${esc(d.id)}</b>: a = ${esc(d.raw.a)}, m = ${esc(d.raw.m)}, b = ${esc(d.raw.b)}, so t = (${esc(d.raw.a)} + 4×${esc(d.raw.m)} + ${esc(d.raw.b)}) / 6 = ${fmt(d.dur)} ${esc(plural(d.dur, unitOf()))}, and σ² = ((${esc(d.raw.b)} − ${esc(d.raw.a)}) / 6)² = ${fmt(d.var)}.`)
+      : `<div class="sub" style="margin-top:3px">Example: a = 2, m = 3, b = 6 gives t = (2 + 12 + 6) / 6 = 3.33. To use it, choose <b>Method → PERT · a, m, b</b> above and enter three times for each activity. Each project keeps its single times separately, so switching back to CPM restores them.</div>`;
+  }
+  el.innerHTML =
+    f('Forward pass (top row of each box)', 'ES = the largest EF of the activities that come right before it (0 if none). EF = ES + t.' + fwd) +
+    f('Backward pass (bottom row)', 'LF = the smallest LS of the activities that come right after it (the project completion time if none). LS = LF − t.' + bwd) +
+    f('Slack and the critical path', 'Slack = LS − ES (the same as LF − EF). Activities with zero slack form the critical path, and the project completion time is the largest EF.' + slk) +
+    f('PERT three-time estimate (class slide 18)', 'When an activity\'s time is uncertain, give three estimates: <b>a</b> = optimistic, <b>m</b> = most likely, <b>b</b> = pessimistic. Assuming a Beta distribution, the expected time is <b>t = (a + 4m + b) / 6</b>. This t is then used in the forward and backward passes, just like a single time.' + pert) +
+    f('Beyond the slide: how sure is the deadline?', 'Each activity\'s variance is σ² = ((b − a) / 6)². Add the variances along the critical path and take the square root to get the project\'s σ. The chance of finishing by a target T is P(Z ≤ (T − expected completion time) / σ), read from a normal table. The page shows this in PERT mode once you enter a Target finish.');
+}
+
+/* ================= wiring ================= */
+function update(){
+  const res = compute(); save();
+  fillTable(res); renderSummary(res); renderBanners(res); renderDiagram(res); renderGantt(res); renderSafe(res); renderFormulas(res);
+  ['pic-net-out', 'pic-gantt-out', 'table-out', 'pic-safe-net-out', 'pic-safe-gantt-out', 'safe-table-out'].forEach(id => { const el = document.getElementById(id); if (el && !el.hidden && el.dataset.stamp !== 'keep') { el.hidden = true; el.innerHTML = ''; } });
+  schedulePictures();
+}
+function rebuild(){
+  const focusId = document.activeElement && document.activeElement.id;
+  $('#mode-cpm').setAttribute('aria-pressed', state.mode === 'cpm');
+  $('#mode-pert').setAttribute('aria-pressed', state.mode === 'pert');
+  $('#target-field').hidden = state.mode !== 'pert';
+  $('#orient-field').hidden = state.layout === 'wide';
+  $('#unit').value = state.unit; $('#target').value = state.target || '';
+  $('#fit').checked = !!state.fit; $('#gsort').checked = !!state.g.sort; $('#gnums').checked = !!state.g.nums; $('#gbg').value = state.g.bg;
+  $('#show').value = String(state.step);
+  const press = (attr, val) => document.querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val))));
+  press('layout', state.layout); press('orient', state.orient); press('gpage', state.g.page); press('glabels', state.g.labels); press('gbars', state.g.bars);
+  buildTable(); buildSafeEditor(); update();
+  if (focusId) { const el = document.getElementById(focusId); if (el && el !== document.activeElement) el.focus(); }
+}
+$('#mode-cpm').addEventListener('click', () => { state.mode = 'cpm'; rebuild(); });
+$('#mode-pert').addEventListener('click', () => { state.mode = 'pert'; rebuild(); });
+$('#unit').addEventListener('input', e => { state.unit = e.target.value; buildTable(); update(); });
+$('#target').addEventListener('input', e => { state.target = e.target.value; update(); });
+$('#fit').addEventListener('change', e => { state.fit = e.target.checked; update(); });
+$('#show').addEventListener('change', e => { state.step = +e.target.value; update(); });
+$('#gsort').addEventListener('change', e => { state.g.sort = e.target.checked; update(); });
+$('#gnums').addEventListener('change', e => { state.g.nums = e.target.checked; update(); });
+$('#gbg').addEventListener('change', e => { state.g.bg = e.target.value; update(); });
+document.querySelectorAll('[data-layout]').forEach(b => b.addEventListener('click', () => { state.layout = b.dataset.layout; if (state.layout === 'onepage' && !state._lp) { state.orient = 'landscape'; state._lp = true; } rebuild(); }));
+document.querySelectorAll('[data-orient]').forEach(b => b.addEventListener('click', () => { state.orient = b.dataset.orient; rebuild(); }));
+document.querySelectorAll('[data-gpage]').forEach(b => b.addEventListener('click', () => { state.g.page = b.dataset.gpage; rebuild(); }));
+document.querySelectorAll('[data-glabels]').forEach(b => b.addEventListener('click', () => { state.g.labels = b.dataset.glabels; rebuild(); }));
+document.querySelectorAll('[data-gbars]').forEach(b => b.addEventListener('click', () => { state.g.bars = b.dataset.gbars; rebuild(); }));
+
+$('#proj-select').addEventListener('change', e => openProject(e.target.value));
+$('#proj-name').addEventListener('input', e => {
+  store.projects[store.current].name = e.target.value.trim() || 'Untitled project'; save();
+  const opt = [...$('#proj-select').options].find(o => o.value === store.current);
+  if (opt) opt.textContent = `${store.projects[store.current].name} · ${state.acts.length} activities`;
+  if (pending && !pending.backup) readPaste();
+});
+$('#proj-name').addEventListener('change', e => { const v = e.target.value.trim() || 'Untitled project'; store.projects[store.current].name = v; save(); renderProjects(); status('Project renamed.'); });
+$('#new-proj').addEventListener('click', () => { const nm = createProject('Untitled project', Object.assign(defaults(), { layout: state.layout, orient: state.orient, g: state.g, unit: state.unit })); status(`Started “${nm}”. Paste your table in step 2.`); $('#paste').focus(); });
+$('#case-proj').addEventListener('click', () => {
+  const found = Object.entries(store.projects).find(([, p]) => p.name === 'Tastee Snax Exhibit 1');
+  if (found) { openProject(found[0]); status('Opened your saved “Tastee Snax Exhibit 1” project.'); return; }
+  const nm = createProject('Tastee Snax Exhibit 1', Object.assign(defaults(), { acts: caseActs(), layout: state.layout, orient: state.orient, g: state.g })); status(`Opened “${nm}”.`);
+});
+$('#del-proj').addEventListener('click', () => {
+  const p = store.projects[store.current], others = Object.keys(store.projects).length - 1;
+  askConfirm(`<b>Delete “${esc(p.name)}” and its ${p.state.acts.length} activities?</b> This can't be undone. If you might need it later, press Cancel and use <b>Copy backup code</b> first.${others ? '' : ' It is your only project, so a new blank one will replace it.'}`, 'Delete project', () => {
+    const name = p.name; delete store.projects[store.current];
+    const rest = Object.entries(store.projects).sort((a, b) => b[1].updated - a[1].updated);
+    if (rest.length) { store.current = rest[0][0]; state = normalize(rest[0][1].state); }
+    else { const pid = newPid(); store.projects[pid] = { name: 'Untitled project', updated: Date.now(), state: normalize(defaults()) }; store.current = pid; state = store.projects[pid].state; }
+    save(); renderProjects(); rebuild(); status(`Deleted “${name}”.`);
+  });
+});
+$('#clear').addEventListener('click', () => {
+  askConfirm(`<b>Clear every time in “${esc(store.projects[store.current].name)}”?</b> The activities and predecessors stay; only the times are erased.`, 'Clear times', () => { state.acts.forEach(r => { r.d = r.a = r.m = r.b = ''; }); rebuild(); status('Times cleared.'); });
+});
+
+const tbody = $('#tbody');
+tbody.addEventListener('input', e => { const t = e.target, f = t.dataset.f; if (!f || f === 'id') return; state.acts[+t.dataset.i][f] = t.value; update(); });
+tbody.addEventListener('change', e => {
+  const t = e.target; if (t.dataset.f !== 'id') return;
+  const i = +t.dataset.i, old = String(state.acts[i].id).trim().toUpperCase(), nu = t.value.trim().toUpperCase();
+  state.acts[i].id = nu;
+  if (old && nu && old !== nu) state.acts.forEach((r, j) => { if (j === i) return; const ps = parsePreds(r.preds); if (ps.includes(old)) r.preds = ps.map(p => p === old ? nu : p).join(', '); });
+  rebuild(); renderProjects();
+});
+tbody.addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const i = +b.dataset.del, id = String(state.acts[i].id).trim().toUpperCase();
+  state.acts.splice(i, 1);
+  state.acts.forEach(r => { const ps = parsePreds(r.preds); if (ps.includes(id)) r.preds = ps.filter(p => p !== id).join(', '); });
+  rebuild(); renderProjects(); status(`Deleted ${id} and removed it from other activities' predecessors.`);
+});
+$('#add').addEventListener('click', () => {
+  const id = $('#new-id').value.trim().toUpperCase();
+  if (!id) { status('Type an ID for the new activity first.'); return; }
+  if (state.acts.some(r => String(r.id).trim().toUpperCase() === id)) { status(`${id} already exists.`); return; }
+  state.acts.push(blankAct(id));
+  $('#new-id').value = ''; rebuild(); renderProjects(); status(`Added ${id}. Set its predecessors and time in the last row.`);
+});
+$('#new-id').addEventListener('keydown', e => { if (e.key === 'Enter') $('#add').click(); });
+
+$('#app-version').textContent = `PERT / CPM Builder · version ${APP_VERSION} (${APP_DATE})`;
+wireSafe();
+renderProjects();
+rebuild();
+setPasteButtons();
+})();
+</script>
+</body>
+</html>
